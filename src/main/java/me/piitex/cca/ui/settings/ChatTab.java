@@ -6,6 +6,9 @@ import me.piitex.cca.ui.chat.AvatarBorderColor;
 import me.piitex.cca.ui.chat.AvatarShape;
 import me.piitex.cca.ui.chat.ChatPreview;
 import me.piitex.cca.ui.chat.ChatStyleType;
+import me.piitex.cca.ui.chat.NameAlign;
+import me.piitex.cca.ui.chat.NameColor;
+import me.piitex.cca.ui.chat.NamePosition;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.containers.Container;
 
@@ -46,6 +49,7 @@ final class ChatTab {
         boolean roleplay = ChatStyleType.fromId(draft.chatStyle.get()) == ChatStyleType.ROLEPLAY;
         if (roleplay) roleplayText(f);
         avatars(f, roleplay);
+        if (roleplay) names(f); // The text style's bubbles have no names.
         Element form = f.finish();
         form.setPosition(formX, 0);
         holder.addElement(form);
@@ -107,6 +111,33 @@ final class ChatTab {
         if (AvatarBorderColor.fromId(draft.avatarBorderColorMode.get()) == AvatarBorderColor.CUSTOM) {
             f.row("Custom color", "The color of the border.", SettingsUi.color(draft.avatarBorderColor, true, this::edited));
         }
+    }
+
+    private void names(SettingsForm f) {
+        f.section("Names");
+        f.row("Show names", "Who each message is from.", SettingsUi.toggle(draft.nameShow, this::restructured));
+        if (draft.nameShow.get()) {
+            f.row("Show yours", "Also put your name on your own messages.", SettingsUi.toggle(draft.nameShowUser, this::edited));
+            if (draft.avatarShow.get()) {
+                f.row("Position", "Where the name sits around the picture.", SettingsUi.choice(draft.namePosition,
+                        Arrays.stream(NamePosition.values()).map(NamePosition::getId).toList(),
+                        id -> NamePosition.fromId(id).getLabel(), this::edited));
+                f.row("Spacing", "Room between the picture and the name.", SettingsUi.intSpinner(draft.nameGap, 0, 80, 1, this::edited));
+            }
+            f.row("Alignment", "Where the name lines up in its space. Above or below the picture, that's the picture's width.", SettingsUi.choice(draft.nameAlign,
+                    Arrays.stream(NameAlign.values()).map(NameAlign::getId).toList(),
+                    id -> NameAlign.fromId(id).getLabel(), this::edited));
+            f.row("Size", "How big the name is.", SettingsUi.intSpinner(draft.nameSize, 10, 48, 1, this::edited));
+            f.row("Bold", null, SettingsUi.toggle(draft.nameBold, this::edited));
+            f.row("Italic", null, SettingsUi.toggle(draft.nameItalic, this::edited));
+            f.row("Color", "Per character uses the color of their initial badge.", SettingsUi.choice(draft.nameColorMode,
+                    Arrays.stream(NameColor.values()).map(NameColor::getId).toList(),
+                    id -> NameColor.fromId(id).getLabel(), this::restructured));
+            if (NameColor.fromId(draft.nameColorMode.get()) == NameColor.CUSTOM) {
+                f.row("Custom color", "The color of the names.", SettingsUi.color(draft.nameColor, true, this::edited));
+            }
+        }
+        f.endCard();
     }
 
     private void edited() {

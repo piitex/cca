@@ -16,6 +16,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the form. Nothing is saved until you create or save as usual
 - New ideas in the Generate with AI window: the model suggests fresh descriptions to start from, each drawn from
   different settings, or for a user, different ties to the character
+- Name options for the roleplay chat style: show or hide names (yours on its own), put them beside, above or below
+  the picture, and set their alignment, spacing, size, bold, italic and color
 
 ### Fixed
 - Setting the repeat or DRY window to -1 (the whole context) made every reply fail on current llama.cpp builds

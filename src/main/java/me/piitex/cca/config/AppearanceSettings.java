@@ -105,6 +105,19 @@ public final class AppearanceSettings extends Settings {
     public final Setting<Integer> portraitWidth = num("chat.avatar.portraitWidth", 132);
     public final Setting<Integer> portraitHeight = num("chat.avatar.portraitHeight", 132);
 
+    // The names on the roleplay style's messages, see ui.chat.NameLook. The color is only used when the mode is custom.
+    public final Setting<Boolean> nameShow = bool("chat.name.show", true);
+    public final Setting<Boolean> nameShowUser = bool("chat.name.showUser", true);
+    public final Setting<String> namePosition = str("chat.name.position", "top");
+    public final Setting<String> nameAlign = str("chat.name.align", "left");
+    // Between the picture and the name.
+    public final Setting<Integer> nameGap = num("chat.name.gap", 18);
+    public final Setting<Integer> nameSize = num("chat.name.size", 22);
+    public final Setting<Boolean> nameBold = bool("chat.name.bold", true);
+    public final Setting<Boolean> nameItalic = bool("chat.name.italic", false);
+    public final Setting<String> nameColorMode = str("chat.name.colorMode", "text");
+    public final Setting<String> nameColor = str("chat.name.color", "#FFFFFFFF");
+
     // The character hub, see ui.CharacterCards and ui.ItemHub.
     public final Setting<Integer> cardWidth = num("characters.card.width", 190);
     public final Setting<Integer> cardGap = num("characters.card.gap", 18);
