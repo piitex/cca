@@ -27,7 +27,7 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <rengl.version>0.1.0</rengl.version>
+        <rengl.version>0.1.1</rengl.version>
     </properties>
 
     <dependencies>
@@ -86,7 +86,7 @@
         </plugins>
     </build>
 
-    <!-- RenGL's native libraries (LWJGL and Skia) come in a separate jar for each platform. The profile for the
+    <!-- RenGL's native libraries (LWJGL and Skia) come in a separate artifact for each platform (rengl-natives-<platform>). The profile for the
          computer building the project switches on by itself. -->
     <profiles>
         <profile>
@@ -100,9 +100,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-macos-arm64</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-macos-arm64</classifier>
                 </dependency>
             </dependencies>
         </profile>
@@ -118,9 +117,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-macos</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-macos</classifier>
                 </dependency>
             </dependencies>
         </profile>
@@ -136,9 +134,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-windows</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-windows</classifier>
                 </dependency>
             </dependencies>
         </profile>
@@ -154,9 +151,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-windows-arm64</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-windows-arm64</classifier>
                 </dependency>
             </dependencies>
         </profile>
@@ -173,9 +169,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-linux</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-linux</classifier>
                 </dependency>
             </dependencies>
         </profile>
@@ -192,9 +187,8 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.piitex</groupId>
-                    <artifactId>rengl-core</artifactId>
+                    <artifactId>rengl-natives-linux-arm64</artifactId>
                     <version>${rengl.version}</version>
-                    <classifier>natives-linux-arm64</classifier>
                 </dependency>
             </dependencies>
         </profile>

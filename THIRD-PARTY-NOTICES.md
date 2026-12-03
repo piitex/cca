@@ -11,7 +11,7 @@ Downloaded by Maven. They are not copied into the CCA source tree, but the insta
 
 | Component | Version | License | Used for |
 |---|---|---|---|
-| [RenGL](https://github.com/piitex/RenGL) (`rengl-core`, `rengl-downloads`, `rengl-spellcheck`) | 0.1.0 | RenGL Open-Source-Game License (RSGL) 1.0 | The UI engine, download manager and spell checker |
+| [RenGL](https://github.com/piitex/RenGL) (`rengl-core`, `rengl-downloads`, `rengl-spellcheck`) | 0.1.1 | RenGL Open-Source-Game License (RSGL) 1.0 | The UI engine, download manager and spell checker |
 | [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) | 1.28.0 | Apache-2.0 | Unpacking llama.cpp release archives |
 | [JSON-java (org.json)](https://github.com/stleary/JSON-java) | 20250517 | Public domain | Parsing GitHub's API and the data inside character cards |
 | [metadata-extractor](https://github.com/drewnoakes/metadata-extractor) | 2.19.0 | Apache-2.0 | Reading metadata embedded in PNG character cards |
