@@ -162,6 +162,7 @@ public final class ServerProcess {
         builder.redirectOutput(logFile.toFile());
         // Should fix BSOD with vulkan on some Windows GPUs.
         builder.environment().put("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM", "1");
+        restrictBrowserAccess(builder);
         // Passed as an env variable instead of --api-key so it doesn't show up in the process list.
         if (!settings.getServerApiKey().isEmpty()) {
             builder.environment().put("LLAMA_API_KEY", settings.getServerApiKey());
@@ -202,6 +203,12 @@ public final class ServerProcess {
         }
         stop();
         fail("llama-server did not finish loading within " + startTimeout.toSeconds() + "s; raise the load timeout in Models > Server, or see " + logFile);
+    }
+
+    // llama-server lets any web page call it by default. CCA isn't a browser, so only same-origin is allowed.
+    // An env variable instead of --cors-origins because a backend from before the option just ignores it.
+    public static void restrictBrowserAccess(ProcessBuilder builder) {
+        builder.environment().putIfAbsent("LLAMA_ARG_CORS_ORIGINS", "localhost");
     }
 
     // Works out the GPU layers from the GPU usage setting. Null lets llama.cpp decide.

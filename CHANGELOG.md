@@ -16,6 +16,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Setting the repeat or DRY window to -1 (the whole context) made every reply fail on current llama.cpp builds
 
+### Security
+- Web pages open in a browser can no longer call the local llama-server
+
 ### Changed
 - What's new on the Updates screen's App tab shows the release notes formatted
 - In the roleplay chat style your picture is the same size as the character's, set by Portrait width and height.

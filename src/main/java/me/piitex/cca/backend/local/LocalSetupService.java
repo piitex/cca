@@ -220,6 +220,7 @@ public class LocalSetupService {
         builder.directory(backendDirectory.toFile());
         builder.redirectErrorStream(true); // llama-server logs to stderr
         builder.redirectOutput(logFile.toFile());
+        ServerProcess.restrictBrowserAccess(builder);
 
         try {
             serverProcess = builder.start();
