@@ -46,6 +46,8 @@ public class MainMenu {
     private static final double TAB_GAP = 4;
     private static final float TAB_RADIUS = 8f;
     private static final double PADDING = 28;
+    // The space above and below the hubs' new button.
+    private static final double CREATE_INSET = 16;
 
     private enum Section {CHARACTERS, USERS, MODELS, UPDATES, SETTINGS}
 
@@ -319,7 +321,8 @@ public class MainMenu {
         content.addElement(titleText);
         double headerBottom = headerY + titleText.getHeight();
 
-        // The hubs have a count by the title and their toolbar beside it, with no line under them.
+        // The hubs have a count by the title and their toolbar beside it, with no line under them, and the button for a
+        // new one at the bottom.
         ItemHub<?> shownHub = openMenu != null ? null : switch (activeSection) {
             case CHARACTERS -> hub;
             case USERS -> userHub;
@@ -360,8 +363,16 @@ public class MainMenu {
             bodyY = dividerY + divider.getHeight() + 20;
         }
 
+        // The cards stop above the button so it never covers them.
+        double bodyBottom = content.getHeight() - PADDING;
+        if (shownHub != null) {
+            double bottom = content.getHeight() - CREATE_INSET;
+            double top = shownHub.addCreateButton(content, contentWidth, bottom);
+            if (top < bottom) bodyBottom = top - CREATE_INSET;
+        }
+
         double bodyWidth = Math.max(0, contentWidth - 2 * PADDING);
-        double bodyHeight = Math.max(0, content.getHeight() - bodyY - PADDING);
+        double bodyHeight = Math.max(0, bodyBottom - bodyY);
 
         Element body;
         if (openMenu != null) {

@@ -118,16 +118,21 @@ public abstract class ItemHub<T extends HubItem> {
         return count;
     }
 
-    // The toolbar between left and right: search, sort, new folder and new (Character or User). Returns its bottom.
-    double addToolbar(Container content, double left, double right, double y) {
-        double height = Components.TOOLBAR_HEIGHT, gap = 8, newWidth = 160;
-        ButtonOverlay newItem = Components.accentButton("+ New " + noun(), 13f, newWidth, height);
-        newItem.getStyling().setCornerRadius(Components.TOOLBAR_RADIUS);
-        newItem.setPosition(right - newWidth, y);
+    // The button for a new (Character or User), centered at the bottom where it's hard to miss. Returns its top, or
+    // bottom when there's nothing yet since the empty page has its own button in the middle.
+    double addCreateButton(Container content, double width, double bottom) {
+        if (layout.isEmpty()) return bottom;
+        double buttonWidth = 220, buttonHeight = 46;
+        ButtonOverlay newItem = Components.accentButton("+ New " + noun(), 15f, buttonWidth, buttonHeight);
+        newItem.setPosition((width - buttonWidth) / 2.0, bottom - buttonHeight);
         newItem.onAction(this::create);
         content.addElement(newItem);
-        right -= newWidth + gap;
+        return bottom - buttonHeight;
+    }
 
+    // The toolbar between left and right: search, sort and new folder. Returns its bottom.
+    double addToolbar(Container content, double left, double right, double y) {
+        double height = Components.TOOLBAR_HEIGHT, gap = 8;
         Container folder = Components.toolButton(Feather.FOLDER_PLUS, "New folder", () -> promptFolderName("New folder", "", "Create", name -> {
             layout.createFolder(name);
             owner.renderContent();

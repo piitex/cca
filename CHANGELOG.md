@@ -12,7 +12,8 @@ First public release.
 - Editing a character straight from its chat: the Edit Character button, its avatar or a message's right click menu
 - Chat avatar options: seven shapes, corner roundness, borders and the size of your own picture
 - Users (personas), lorebooks, chats and folders
-- Tabs along the top, with searchable pages of portrait cards that show their buttons on hover
+- Tabs along the top, with searchable pages of portrait cards that show their buttons on hover and a button for a
+  new one at the bottom
 - Local models through llama.cpp, with in-app download of the backend and models from Hugging Face
 - Connection to an OpenAI-compatible server or cloud endpoint
 - Hardware probe with setting suggestions
