@@ -17,6 +17,18 @@ final class ScrollMemory {
         offset = 0;
     }
 
+    // Where the pane is scrolled to now.
+    double position() {
+        capture();
+        return offset;
+    }
+
+    // The next form built starts here.
+    void moveTo(double position) {
+        live = null;
+        offset = position;
+    }
+
     // scrollTo clamps, so a form that got shorter just ends at the bottom.
     void attach(ScrollContainer scroll) {
         live = scroll;

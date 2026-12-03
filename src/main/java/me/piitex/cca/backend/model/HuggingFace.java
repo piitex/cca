@@ -123,6 +123,12 @@ public final class HuggingFace {
         return group(files);
     }
 
+    // The repo's README.md as it's written, or empty if it doesn't have one.
+    public static String readme(String repo, String revision, String token) throws IOException, InterruptedException {
+        HttpResponse<String> response = request(SITE + "/" + repo + "/raw/" + encodeSegments(revision) + "/README.md", token);
+        return response.statusCode() == 404 ? "" : checked(response).body();
+    }
+
     // Parts of a split model are one variant, the parts are kept in the order they need to load.
     static List<Variant> group(List<RemoteFile> files) {
         Map<String, List<RemoteFile>> groups = new LinkedHashMap<>();
@@ -188,10 +194,14 @@ public final class HuggingFace {
         return gated instanceof String || Boolean.TRUE.equals(gated);
     }
 
-    // The token is optional, blank sends nothing.
     private static HttpResponse<String> send(String url, String token) throws IOException, InterruptedException {
+        return checked(request(url, token));
+    }
+
+    // The token is optional, blank sends nothing.
+    private static HttpResponse<String> request(String url, String token) throws IOException, InterruptedException {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                .header("Accept", "application/json")
+                .header("Accept", "application/json, text/plain")
                 .timeout(Duration.ofSeconds(20))
                 .GET();
         if (!token.isBlank()) builder.header("Authorization", "Bearer " + token);
@@ -202,6 +212,10 @@ public final class HuggingFace {
             // A connection left idle since the last request can be closed on us, a fresh one works.
             response = CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         }
+        return response;
+    }
+
+    private static HttpResponse<String> checked(HttpResponse<String> response) throws HuggingFaceException {
         switch (response.statusCode()) {
             case 200 -> {
                 return response;

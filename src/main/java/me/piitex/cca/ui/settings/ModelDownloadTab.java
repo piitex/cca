@@ -2,10 +2,12 @@ package me.piitex.cca.ui.settings;
 
 import me.piitex.cca.App;
 import me.piitex.cca.backend.model.HuggingFace;
+import me.piitex.cca.backend.model.ModelCard;
 import me.piitex.cca.backend.model.ModelDownloads;
 import me.piitex.cca.backend.model.ModelLibrary;
 import me.piitex.cca.theme.Palette;
 import me.piitex.cca.ui.Components;
+import me.piitex.cca.ui.SystemOpen;
 import me.piitex.engine.io.download.Download;
 import me.piitex.engine.io.download.DownloadState;
 import me.piitex.engine.scheduler.Scheduler;
@@ -31,7 +33,7 @@ import static me.piitex.cca.ui.settings.SettingsUi.CONTROL_HEIGHT;
 
 /**
  * The Download tab on the Models screen. Type words to search Hugging Face, or paste a link to a repo or a file.
- * A repo opens to its .gguf files, and a click starts the download. Downloads are shared with the whole app
+ * A repo opens to its .gguf files, and a click starts the download. Its README can be read there too. Downloads are shared with the whole app
  * (see ModelDownloads), so they keep going when this screen is closed and show up again when it's reopened.
  * <p>
  * The search runs on another thread. {@link #request} numbers each one so an answer for something
@@ -40,6 +42,8 @@ import static me.piitex.cca.ui.settings.SettingsUi.CONTROL_HEIGHT;
 final class ModelDownloadTab {
     private static final double BUTTON_WIDTH = 130;
     private static final double SEARCH_WIDTH = 100;
+    private static final double VIEW_WIDTH = 110;
+    private static final double PAGE_WIDTH = 180;
 
     private final ModelDownloads downloads = ModelDownloads.get();
     private final ScrollMemory scroll;
@@ -59,6 +63,16 @@ final class ModelDownloadTab {
     private String repo;
     private List<HuggingFace.Variant> variants;
     private String linkedFile;
+    private String revision;
+
+    // The open repo's README, only fetched once it's asked for. Null until it arrives.
+    private boolean showingCard;
+    private boolean cardLoading;
+    private ModelCard card;
+    private String cardError;
+
+    // Where the results were scrolled to when a repo was opened, to go back to.
+    private double resultsScroll;
 
     ModelDownloadTab(ScrollMemory scroll, Runnable redraw) {
         this.scroll = scroll;
@@ -82,7 +96,7 @@ final class ModelDownloadTab {
         if (loading != null) {
             f.note(loading);
         } else if (repo != null) {
-            repoFiles(f);
+            repoPage(f);
         } else if (results != null) {
             searchResults(f);
         }
@@ -154,7 +168,14 @@ final class ModelDownloadTab {
         long mine = ++request;
         loading = "Looking through " + link.repo() + "...";
         error = null;
+        if (repo == null) resultsScroll = scroll.position();
+        scroll.moveTo(0);
         repo = link.repo();
+        revision = link.revision();
+        showingCard = false;
+        cardLoading = false;
+        card = null;
+        cardError = null;
         variants = null;
         String token = token();
         linkedFile = link.file() != null && link.file().toLowerCase(Locale.ROOT).endsWith(".gguf") ? link.file() : null;
@@ -256,9 +277,17 @@ final class ModelDownloadTab {
         return row;
     }
 
-    // One repo's files
+    // One repo, its files or its README
 
-    private void repoFiles(SettingsForm f) {
+    private void repoPage(SettingsForm f) {
+        f.place(repoBar(f.width), 12);
+        f.place(viewPicker(f.width), 18);
+        if (showingCard) readme(f);
+        else repoFiles(f);
+    }
+
+    private Element repoBar(double width) {
+        Container bar = Components.transparent(width, CONTROL_HEIGHT);
         ButtonOverlay back = Components.textButton("Back to results", 130, 30);
         back.onAction(() -> {
             request++;
@@ -266,16 +295,112 @@ final class ModelDownloadTab {
             variants = null;
             error = null;
             if (results == null) startSearch("");
+            else scroll.moveTo(resultsScroll);
             redraw.run();
         });
-        f.place(back, 10);
+        back.setPosition(0, (CONTROL_HEIGHT - back.getHeight()) / 2.0);
+        bar.addElement(back);
 
+        ButtonOverlay page = pageButton();
+        page.setPosition(width - PAGE_WIDTH, 0);
+        bar.addElement(page);
+        return bar;
+    }
+
+    private ButtonOverlay pageButton() {
+        ButtonOverlay page = Components.secondaryButton("Open on Hugging Face", 13f, PAGE_WIDTH, CONTROL_HEIGHT);
+        String address = "https://huggingface.co/" + repo;
+        page.onAction(() -> SystemOpen.open(address));
+        return page;
+    }
+
+    private Element viewPicker(double width) {
+        Container picker = Components.transparent(width, CONTROL_HEIGHT);
+        ButtonOverlay files = viewButton("Files", !showingCard);
+        files.onAction(() -> {
+            showingCard = false;
+            redraw.run();
+        });
+        picker.addElement(files);
+
+        ButtonOverlay about = viewButton("README", showingCard);
+        about.setPosition(VIEW_WIDTH + 8, 0);
+        about.onAction(() -> {
+            showingCard = true;
+            if (card == null && !cardLoading) loadCard();
+            redraw.run();
+        });
+        picker.addElement(about);
+        return picker;
+    }
+
+    private static ButtonOverlay viewButton(String label, boolean selected) {
+        return selected
+                ? Components.accentButton(label, 13f, VIEW_WIDTH, CONTROL_HEIGHT)
+                : Components.secondaryButton(label, 13f, VIEW_WIDTH, CONTROL_HEIGHT);
+    }
+
+    private void repoFiles(SettingsForm f) {
         if (variants == null || variants.isEmpty()) return;
         f.section(repo);
         for (HuggingFace.Variant variant : variants) {
             f.row(variantTitle(variant, f.width), variantDetail(variant), variantControl(variant));
         }
         f.endCard();
+    }
+
+    private void readme(SettingsForm f) {
+        if (cardLoading) {
+            f.note("Loading the README...");
+        } else if (cardError != null) {
+            f.place(new TextFlowOverlay(cardError, f.width, 13f, Components.WARN), 12);
+            ButtonOverlay retry = Components.secondaryButton("Try again", 13f, BUTTON_WIDTH, CONTROL_HEIGHT);
+            retry.onAction(() -> {
+                loadCard();
+                redraw.run();
+            });
+            f.place(retry, 24);
+        } else if (card != null && card.markdown().isEmpty()) {
+            f.note("There's no README for " + repo + ".");
+        } else if (card != null) {
+            f.section(repo);
+            f.custom(SettingsUi.markdown(card.markdown(), f.width - 2 * CARD_PADDING, 13f));
+            if (card.shortened()) {
+                f.row("The rest was left off", "This README is very long. All of it is on Hugging Face.", pageButton());
+            }
+            f.endCard();
+        }
+    }
+
+    private void loadCard() {
+        long mine = request;
+        String name = repo;
+        String branch = revision;
+        String token = token();
+        cardLoading = true;
+        cardError = null;
+        Thread.ofVirtual().name("hf-readme").start(() -> {
+            ModelCard found = null;
+            String failure = null;
+            try {
+                found = ModelCard.from(HuggingFace.readme(name, branch, token), name, branch);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (IOException | RuntimeException e) {
+                App.logger.warn("Could not read the README of {}", name, e);
+                failure = describe(e);
+            }
+            ModelCard result = found;
+            String message = failure;
+            Scheduler.runLater(() -> {
+                if (closed || mine != request) return;
+                cardLoading = false;
+                card = result;
+                cardError = message;
+                redraw.run();
+            });
+        });
     }
 
     private String variantTitle(HuggingFace.Variant variant, double width) {

@@ -10,10 +10,13 @@ import me.piitex.engine.ui.color.Color;
 import me.piitex.engine.ui.containers.Container;
 import me.piitex.engine.ui.overlays.ColorPickerOverlay;
 import me.piitex.engine.ui.overlays.DropdownOverlay;
+import me.piitex.engine.ui.overlays.FormattedTextOverlay;
 import me.piitex.engine.ui.overlays.SpinnerOverlay;
 import me.piitex.engine.ui.overlays.TextFieldOverlay;
 import me.piitex.engine.ui.overlays.TextOverlay;
 import me.piitex.engine.ui.overlays.ToggleSwitchOverlay;
+import me.piitex.engine.ui.text.MarkdownFormatPreset;
+import me.piitex.engine.ui.text.TextStyle;
 import me.piitex.engine.ui.theme.Theme;
 
 import java.util.ArrayList;
@@ -179,5 +182,25 @@ final class SettingsUi {
 
     static TextOverlay value(String text) {
         return new TextOverlay(text, 14f, Palette.text());
+    }
+
+    // Markdown from somewhere else, such as release notes. It's laid out at its full height, so the tab's own scroll moves it.
+    static FormattedTextOverlay markdown(String markdown, double width, float size) {
+        // No colors in the styles, so the text takes the theme's like the rest of the tab.
+        MarkdownFormatPreset preset = new MarkdownFormatPreset();
+        preset.setBodyStyle(TextStyle.of(size));
+        preset.setCodeStyle(TextStyle.of(size - 1));
+        for (int level = 1; level <= 6; level++) {
+            preset.setHeadingStyle(level, TextStyle.bold(size + (level == 1 ? 4 : level == 2 ? 2 : 1)));
+        }
+        preset.setHeadingSpacingBefore(14f);
+        preset.setParagraphSpacing(8f);
+
+        FormattedTextOverlay body = new FormattedTextOverlay(width, 1, preset);
+        body.setScrollbarVisible(false); // or the text would wrap narrower to leave room for one
+        body.setSource(markdown);
+        body.setHeight(Math.ceil(body.getHeight() + body.getMaxScrollY()));
+        body.setVerticalScrollEnabled(false);
+        return body;
     }
 }

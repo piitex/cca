@@ -15,10 +15,7 @@ import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.download.DownloadBarContainer;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
-import me.piitex.engine.ui.overlays.FormattedTextOverlay;
 import me.piitex.engine.ui.overlays.TextFlowOverlay;
-import me.piitex.engine.ui.text.MarkdownFormatPreset;
-import me.piitex.engine.ui.text.TextStyle;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -190,7 +187,7 @@ final class AppTab {
         String notes = shortened(release.notes());
 
         f.section("What's new in " + release.version());
-        if (!notes.isEmpty()) f.custom(formatted(notes, f.width - 2 * CARD_PADDING));
+        if (!notes.isEmpty()) f.custom(SettingsUi.markdown(notes, f.width - 2 * CARD_PADDING, 12f));
         f.row("Release page", "The full notes and every download are on GitHub.", pageButton(release));
         f.endCard();
     }
@@ -208,26 +205,6 @@ final class AppTab {
         if (text.length() <= NOTES_LIMIT) return text;
         int end = text.lastIndexOf('\n', NOTES_LIMIT);
         return text.substring(0, end > 0 ? end : NOTES_LIMIT).stripTrailing() + "\n\n...";
-    }
-
-    // The notes are Markdown. They're laid out at their full height, so the tab's own scroll moves them.
-    private static FormattedTextOverlay formatted(String markdown, double width) {
-        // No colors in the styles, so the text takes the theme's like the rest of the tab.
-        MarkdownFormatPreset preset = new MarkdownFormatPreset();
-        preset.setBodyStyle(TextStyle.of(12f));
-        preset.setCodeStyle(TextStyle.of(11f));
-        for (int level = 1; level <= 6; level++) {
-            preset.setHeadingStyle(level, TextStyle.bold(level == 1 ? 16f : level == 2 ? 14f : 13f));
-        }
-        preset.setHeadingSpacingBefore(14f);
-        preset.setParagraphSpacing(8f);
-
-        FormattedTextOverlay body = new FormattedTextOverlay(width, 1, preset);
-        body.setScrollbarVisible(false); // or the text would wrap narrower to leave room for one
-        body.setSource(markdown);
-        body.setHeight(Math.ceil(body.getHeight() + body.getMaxScrollY()));
-        body.setVerticalScrollEnabled(false);
-        return body;
     }
 
     private void checkReleases(boolean force) {

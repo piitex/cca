@@ -6,6 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A model's README can be read on the Download tab: open a repo and pick README, next to its files
 - Generate with AI in the character and user creators: describe who you want and the model writes the name, persona,
   first message, scenario and lorebook. Keep, skip or rewrite each part, or ask for a change, before it goes into
   the form. Nothing is saved until you create or save as usual
