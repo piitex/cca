@@ -212,7 +212,7 @@ public class LocalSetupService {
                 "-m", modelFile.toAbsolutePath().toString(),
                 "-c", "512",
                 "--port", Integer.toString(SERVER_PORT),
-                "--no-webui",
+                "--no-ui",
                 "-lv", "1"
         );
 

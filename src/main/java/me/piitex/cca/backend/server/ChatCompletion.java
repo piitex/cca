@@ -44,6 +44,10 @@ public final class ChatCompletion {
 
     private static final Pattern THINK_BLOCK = Pattern.compile("<think>(.*?)(?:</think>|$)", Pattern.DOTALL);
 
+    // llama.cpp's default sampler order with adaptive-p on the end.
+    private static final List<String> ADAPTIVE_SAMPLERS = List.of("penalties", "dry", "top_n_sigma", "top_k",
+            "typ_p", "top_p", "min_p", "xtc", "temperature", "adaptive_p");
+
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private final ModelSettings settings = App.instance.getModelSettings();
@@ -223,6 +227,12 @@ public final class ChatCompletion {
             request.put("dry_base", settings.dryBase.get());
             request.put("dry_allowed_length", settings.dryAllowedLength.get());
             request.put("dry_penalty_last_n", window(settings.dryPenaltyLastN));
+        }
+        // Adaptive-p isn't one of the default samplers, so the target does nothing unless it's added to the list.
+        if (settings.adaptiveTarget.get() >= 0) {
+            request.put("adaptive_target", settings.adaptiveTarget.get());
+            request.put("adaptive_decay", settings.adaptiveDecay.get());
+            request.put("samplers", new JSONArray(ADAPTIVE_SAMPLERS));
         }
         putIfChanged(request, "xtc_probability", settings.xtcProbability);
         if (settings.xtcProbability.get() > 0) request.put("xtc_threshold", settings.xtcThreshold.get());

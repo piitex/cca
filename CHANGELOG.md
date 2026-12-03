@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - A model's README can be read on the Download tab: open a repo and pick README, next to its files
+- New llama.cpp options on the Models screen: speculative decoding (including MTP and draft models), Adaptive-P
+  sampling, reasoning effort and a budget message, unloading the model when idle, the prompt cache in system
+  memory, context checkpoints, unified KV cache, the f8_e4m3 cache type, on-demand tensor loading, and keeping
+  feed-forward weights or an expert cache for large models
 - Generate with AI in the character and user creators: describe who you want and the model writes the name, persona,
   first message, scenario and lorebook. Keep, skip or rewrite each part, or ask for a change, before it goes into
   the form. Nothing is saved until you create or save as usual
@@ -20,6 +24,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Web pages open in a browser can no longer call the local llama-server
 
 ### Changed
+- The llama.cpp options now match current builds. Update an old backend on the Updates screen if it won't start
+- The Cloud tab's example address uses llama-server's new default port, 9931
 - What's new on the Updates screen's App tab shows the release notes formatted
 - In the roleplay chat style your picture is the same size as the character's, set by Portrait width and height.
   The separate setting for your size is gone

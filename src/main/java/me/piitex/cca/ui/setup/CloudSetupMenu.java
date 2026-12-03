@@ -55,7 +55,7 @@ public class CloudSetupMenu {
         SetupMenu.addFooter(card, cardWidth, cardHeight);
         double y = SetupMenu.addHeader(card, cardWidth, padding, Feather.CLOUD, "Connect to the Cloud", "Chat through your own endpoint instead of a local model.");
 
-        url = field("Endpoint URL", "http://192.168.1.20:8080 or https://llama.example.com/v1", false, padding, y);
+        url = field("Endpoint URL", "http://192.168.1.20:9931 or https://llama.example.com/v1", false, padding, y);
         y += 76;
         apiKey = field("API key", "Optional. Leave blank if the endpoint is open.", true, padding, y);
         y += 76;
@@ -114,7 +114,7 @@ public class CloudSetupMenu {
         statusBox.addElement(flow);
     }
 
-    // Typed without the scheme, "192.168.1.20:8080" would fail as a URL.
+    // Typed without the scheme, "192.168.1.20:9931" would fail as a URL.
     private static String withScheme(String typed) {
         String trimmed = typed.trim();
         return trimmed.isEmpty() || trimmed.contains("://") ? trimmed : "http://" + trimmed;

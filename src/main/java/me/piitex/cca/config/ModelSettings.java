@@ -45,6 +45,19 @@ public final class ModelSettings extends Settings {
     public final Setting<Integer> priority = num("hardware.priority", 0);
     public final Setting<Integer> cpuMoeLayers = num("hardware.cpuMoeLayers", 0);
     public final Setting<String> numa = str("hardware.numa", "");
+    public final Setting<String> lazyMode = str("hardware.lazyMode", "auto");
+    public final Setting<Integer> cpuFfnLayers = num("hardware.cpuFfnLayers", 0);
+    // GPU cache for the expert weights kept on the CPU, in MB. 0 = off.
+    public final Setting<Integer> moeCacheMb = num("hardware.moeCacheMb", 0);
+    public final Setting<Double> moeCacheCpuShare = dec("hardware.moeCacheCpuShare", 0.0);
+    // Speculative decoding. The draft settings are only used when a type is chosen.
+    public final Setting<String> specType = str("hardware.specType", "none");
+    public final Setting<String> draftModel = str("hardware.draftModel", "");
+    public final Setting<Integer> draftMax = num("hardware.draftMax", 3);
+    public final Setting<Integer> draftMin = num("hardware.draftMin", 0);
+    public final Setting<Double> draftPMin = dec("hardware.draftPMin", 0.0);
+    // -1 lets llama.cpp choose.
+    public final Setting<Integer> draftGpuLayers = num("hardware.draftGpuLayers", -1);
 
     // Context
     public final Setting<Integer> contextSize = num("context.size", 4096);
@@ -57,6 +70,11 @@ public final class ModelSettings extends Settings {
     public final Setting<Boolean> contextShift = bool("context.contextShift", false);
     public final Setting<Boolean> cachePrompt = bool("context.cachePrompt", true);
     public final Setting<Integer> cacheReuse = num("context.cacheReuse", 0);
+    // System memory for saved prompts, in MB. -1 = no limit, 0 = off.
+    public final Setting<Integer> cacheRamMb = num("context.cacheRamMb", 8192);
+    public final Setting<Integer> ctxCheckpoints = num("context.checkpoints", 32);
+    public final Setting<Integer> checkpointMinStep = num("context.checkpointMinStep", 8192);
+    public final Setting<String> kvUnified = str("context.kvUnified", "auto");
     public final Setting<String> ropeScaling = str("rope.scaling", "");
     public final Setting<Double> ropeScale = dec("rope.scale", 0.0);
     public final Setting<Double> ropeFreqBase = dec("rope.freqBase", 0.0);
@@ -74,6 +92,8 @@ public final class ModelSettings extends Settings {
     public final Setting<Double> minP = dec("sampling.minP", 0.05);
     public final Setting<Double> typicalP = dec("sampling.typicalP", 1.0);
     public final Setting<Double> topNSigma = dec("sampling.topNSigma", -1.0);
+    public final Setting<Double> adaptiveTarget = dec("sampling.adaptiveTarget", -1.0);
+    public final Setting<Double> adaptiveDecay = dec("sampling.adaptiveDecay", 0.9);
     public final Setting<Double> repeatPenalty = dec("sampling.repeatPenalty", 1.1);
     public final Setting<Integer> repeatLastN = num("sampling.repeatLastN", 256);
     public final Setting<Double> presencePenalty = dec("sampling.presencePenalty", 0.0);
@@ -106,6 +126,10 @@ public final class ModelSettings extends Settings {
     public final Setting<String> reasoning = str("server.reasoning", "auto");
     public final Setting<String> reasoningFormat = str("server.reasoningFormat", "auto");
     public final Setting<Integer> reasoningBudget = num("server.reasoningBudget", -1);
+    public final Setting<String> reasoningBudgetMessage = str("server.reasoningBudgetMessage", "");
+    public final Setting<String> reasoningEffort = str("server.reasoningEffort", "default");
+    // Unloads the model after this long without a request. -1 = never.
+    public final Setting<Integer> sleepIdleSeconds = num("server.sleepIdleSeconds", -1);
     public final Setting<Boolean> warmup = bool("server.warmup", true);
     public final Setting<Integer> timeoutSeconds = num("server.timeoutSeconds", 3600);
     public final Setting<Integer> loadTimeoutSeconds = num("server.loadTimeoutSeconds", 120);

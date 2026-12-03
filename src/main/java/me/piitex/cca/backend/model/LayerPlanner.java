@@ -105,6 +105,7 @@ public final class LayerPlanner {
     public static double bytesPerElement(String cacheType) {
         return switch (cacheType) {
             case "f32" -> 4.0;
+            case "f8_e4m3" -> 1.0;
             case "q8_0" -> 34.0 / 32;
             case "q5_1" -> 24.0 / 32;
             case "q5_0" -> 22.0 / 32;

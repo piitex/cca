@@ -29,7 +29,7 @@ public final class ServerArgs {
         args.add(Integer.toString(s.contextSize.get()));
         args.add("--port");
         args.add(Integer.toString(s.port.get()));
-        args.add("--no-webui");
+        args.add("--no-ui");
 
         if (!s.effectiveHost().isBlank() && !s.effectiveHost().equals(s.host.getDefault())) {
             args.add("--host");
@@ -61,6 +61,17 @@ public final class ServerArgs {
             args.add(Integer.toString(s.cpuMoeLayers.get()));
         }
         text(args, "--numa", s.numa);
+        if (!s.lazyMode.isDefault()) text(args, "-lzm", s.lazyMode);
+        if (s.cpuFfnLayers.get() > 0) {
+            args.add("-ncffn");
+            args.add(Integer.toString(s.cpuFfnLayers.get()));
+        }
+        if (s.moeCacheMb.get() > 0) {
+            args.add("--moe-cache-mib");
+            args.add(Integer.toString(s.moeCacheMb.get()));
+            differs(args, "--moe-cache-cpu-share", s.moeCacheCpuShare);
+        }
+        speculative(args, s);
 
         // Context
         differs(args, "-b", s.batchSize);
@@ -74,6 +85,12 @@ public final class ServerArgs {
             args.add("--cache-reuse");
             args.add(Integer.toString(s.cacheReuse.get()));
         }
+
+        differs(args, "--cache-ram", s.cacheRamMb);
+        differs(args, "--ctx-checkpoints", s.ctxCheckpoints);
+        differs(args, "--checkpoint-min-step", s.checkpointMinStep);
+        if (s.kvUnified.get().equals("on")) args.add("--kv-unified");
+        if (s.kvUnified.get().equals("off")) args.add("--no-kv-unified");
 
         // RoPE
         text(args, "--rope-scaling", s.ropeScaling);
@@ -97,6 +114,13 @@ public final class ServerArgs {
         if (!s.reasoning.isDefault()) text(args, "-rea", s.reasoning);
         if (!s.reasoningFormat.isDefault()) text(args, "--reasoning-format", s.reasoningFormat);
         differs(args, "--reasoning-budget", s.reasoningBudget);
+        text(args, "--reasoning-budget-message", s.reasoningBudgetMessage);
+        if (!s.reasoningEffort.isDefault()) text(args, "--reasoning-effort", s.reasoningEffort);
+        // 0 isn't a delay llama.cpp can use, so only a positive one is passed.
+        if (s.sleepIdleSeconds.get() > 0) {
+            args.add("--sleep-idle-seconds");
+            args.add(Integer.toString(s.sleepIdleSeconds.get()));
+        }
         if (!s.warmup.get()) args.add("--no-warmup");
         differs(args, "-to", s.timeoutSeconds);
         if (s.verbose.get()) args.add("-v");
@@ -116,6 +140,19 @@ public final class ServerArgs {
                 || !before.gpuMemoryMb.get().equals(after.gpuMemoryMb.get())
                 || !before.gpuHeadroomMb.get().equals(after.gpuHeadroomMb.get())
                 || !before.loadTimeoutSeconds.get().equals(after.loadTimeoutSeconds.get());
+    }
+
+    private static void speculative(List<String> args, ModelSettings s) {
+        if (s.specType.isDefault() || s.specType.get().isBlank()) return;
+        text(args, "--spec-type", s.specType);
+        text(args, "-md", s.draftModel);
+        differs(args, "--spec-draft-n-max", s.draftMax);
+        differs(args, "--spec-draft-n-min", s.draftMin);
+        differs(args, "--spec-draft-p-min", s.draftPMin);
+        if (s.draftGpuLayers.get() >= 0) {
+            args.add("-ngld");
+            args.add(Integer.toString(s.draftGpuLayers.get()));
+        }
     }
 
     private static void text(List<String> args, String flag, Setting<String> setting) {

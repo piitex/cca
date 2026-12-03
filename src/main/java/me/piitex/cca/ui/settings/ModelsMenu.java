@@ -553,6 +553,27 @@ public class ModelsMenu implements ContentMenu {
                 intSpinner(draft.cpuMoeLayers, 0, 1024, 1));
         f.row("NUMA", "Optimizations for multi-socket machines.",
                 choice(draft.numa, List.of("", "distribute", "isolate", "numactl"), n -> n.isEmpty() ? "Off" : n));
+        f.row("On-demand tensor loading", "Reads some tensors, like per-layer embeddings, from disk only when needed. Auto does this for ones over 4 GB.",
+                choice(draft.lazyMode, List.of("auto", "on", "off"), Function.identity()));
+        f.row("Feed-forward weights on CPU (layers)", "For other models: keep the feed-forward weights of the first N layers in system memory. Not counted in the plan above.",
+                intSpinner(draft.cpuFfnLayers, 0, 1024, 1));
+        f.row("Expert cache on GPU (MB)", "For mixture-of-experts models: GPU memory for caching the expert weights kept on the CPU. 0 turns it off. Not counted in the plan above.",
+                intSpinner(draft.moeCacheMb, 0, 1_048_576, 256));
+        f.row("Expert cache misses on CPU", "Share of cache misses the CPU computes once the cache is full, from 0 to 1.",
+                decSpinner(draft.moeCacheCpuShare, 0, 1, 0.05, 2));
+
+        f.section("Speculative decoding");
+        f.row("Method", "Guesses several words ahead and checks them at once, for faster replies. The ngram methods need no extra model. "
+                        + "draft-mtp is for models with MTP layers; the other draft methods need a matching draft model.",
+                choice(draft.specType, List.of("none", "ngram-mod", "ngram-simple", "ngram-map-k", "ngram-map-k4v", "ngram-cache",
+                        "draft-mtp", "draft-simple", "draft-eagle3", "draft-dflash", "draft-dflash2", "draft-dspark", "draft-lilicorr"),
+                        t -> t.equals("none") ? "Off" : t));
+        f.row("Draft model", "A .gguf file for the draft methods. Blank if the main model has it built in. Not counted in the plan above, so raise the headroom if memory runs out.",
+                withBrowse(draft.draftModel, "none", "GGUF model", ModelLibrary.directory(), "gguf"));
+        f.row("Most draft tokens", "How far a draft method guesses ahead.", intSpinner(draft.draftMax, 1, 64, 1));
+        f.row("Fewest draft tokens", "Shorter guesses than this are skipped.", intSpinner(draft.draftMin, 0, 64, 1));
+        f.row("Draft confidence", "Stop guessing when the draft is less sure than this. 0 turns the check off.", decSpinner(draft.draftPMin, 0, 1, 0.05, 2));
+        f.row("Draft model GPU layers", "-1 lets llama.cpp choose.", intSpinner(draft.draftGpuLayers, -1, 1024, 1));
         f.endCard();
     }
 
@@ -717,7 +738,7 @@ public class ModelsMenu implements ContentMenu {
         f.row("Micro-batch size", "Most tokens sent to the GPU in one go. Lower it if memory runs out while reading long prompts.",
                 intSpinner(draft.ubatchSize, 1, 65_536, 64));
 
-        List<String> cacheTypes = List.of("f16", "bf16", "f32", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl");
+        List<String> cacheTypes = List.of("f16", "bf16", "f32", "f8_e4m3", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl");
         f.section("KV cache");
         f.row("Key cache type", "Precision of the cached keys. Quantized types use much less memory.",
                 choice(draft.cacheTypeK, cacheTypes, Function.identity()));
@@ -728,6 +749,14 @@ public class ModelsMenu implements ContentMenu {
         f.row("Prompt cache", "Reuse the processed conversation between messages so replies start sooner.", toggle(draft.cachePrompt));
         f.row("Cache reuse chunk", "Smallest matching chunk to reuse from the cache by shifting. 0 turns it off.",
                 intSpinner(draft.cacheReuse, 0, 65_536, 64));
+        f.row("Prompt cache in system memory (MB)", "Keeps earlier conversations so switching back doesn't reread them. -1 is unlimited, 0 turns it off.",
+                intSpinner(draft.cacheRamMb, -1, 1_048_576, 512));
+        f.row("Context checkpoints", "Saved points per slot that let models which can't rewind (sliding-window, recurrent) avoid rereading the whole chat.",
+                intSpinner(draft.ctxCheckpoints, 0, 1024, 4));
+        f.row("Checkpoint spacing (tokens)", "Fewest tokens between checkpoints. 0 sets no minimum.",
+                intSpinner(draft.checkpointMinStep, 0, 1_048_576, 256));
+        f.row("Unified KV cache", "One cache shared by all slots. Auto turns it on when the number of slots is automatic.",
+                choice(draft.kvUnified, List.of("auto", "on", "off"), Function.identity()));
 
         f.section("RoPE scaling");
         f.row("Scaling method", "How the context is stretched beyond the trained length. Model default leaves it to the file.",
@@ -756,6 +785,10 @@ public class ModelsMenu implements ContentMenu {
         f.row("Min-P", "Drop words less likely than this fraction of the best one. 0 turns it off.", decSpinner(draft.minP, 0, 1, 0.01, 2));
         f.row("Typical-P", "Locally typical sampling. 1 turns it off.", decSpinner(draft.typicalP, 0, 1, 0.01, 2));
         f.row("Top-N sigma", "Keep words within N standard deviations of the best. -1 turns it off.", decSpinner(draft.topNSigma, -1, 10, 0.1, 1));
+        f.row("Adaptive-P target", "Picks words near this probability, for variety without nonsense. -1 turns it off.",
+                decSpinner(draft.adaptiveTarget, -1, 1, 0.05, 2));
+        f.row("Adaptive-P decay", "How quickly Adaptive-P adjusts. Lower reacts faster, higher is steadier.",
+                decSpinner(draft.adaptiveDecay, 0, 0.99, 0.01, 2));
         f.row("Seed", "Fixes the randomness for repeatable replies. -1 is random.", intSpinner(draft.seed, -1, Integer.MAX_VALUE, 1));
 
         f.section("Repetition");
@@ -829,13 +862,19 @@ public class ModelsMenu implements ContentMenu {
         f.section("Chat and reasoning");
         f.row("Jinja templates", "Use the model's own chat template. Leave on unless a model misbehaves.", toggle(draft.jinja));
         f.row("Chat template", "A built-in name (chatml, llama3, ...) or a template file. Blank uses the one stored in the model.",
-                withBrowse(text(draft.chatTemplate, "model default", TEXT_WIDTH - 90)));
+                withBrowse(draft.chatTemplate, "model default", "Jinja template", null, "jinja", "j2", "txt"));
         f.row("Reasoning", "Let reasoning models think before replying.", choice(draft.reasoning, List.of("auto", "on", "off"), Function.identity()));
         f.row("Reasoning format", "Where the model's thoughts go in the response.",
                 choice(draft.reasoningFormat, List.of("auto", "none", "deepseek", "deepseek-legacy"), Function.identity()));
+        f.row("Reasoning effort", "How hard to think, for chat templates that support it. Default leaves it to the template.",
+                choice(draft.reasoningEffort, List.of("default", "none", "minimal", "low", "medium", "high", "xhigh", "max"), Function.identity()));
         f.row("Reasoning budget (tokens)", "Most tokens spent thinking. -1 is unlimited, 0 skips thinking.", intSpinner(draft.reasoningBudget, -1, 131_072, 64));
+        f.row("Budget message", "Added to the thinking when the budget runs out, to help the model wrap up. Blank adds nothing.",
+                text(draft.reasoningBudgetMessage, "none", TEXT_WIDTH));
 
         f.section("Behavior");
+        f.row("Unload when idle (s)", "Frees the model's memory after this long without a request; the next message loads it again. -1 keeps it loaded.",
+                intSpinner(draft.sleepIdleSeconds, -1, 86_400, 60));
         f.row("Warm-up", "Run an empty pass at startup so the first reply is quicker.", toggle(draft.warmup));
         f.row("Verbose log", "Write detailed output to server.log.", toggle(draft.verbose));
         f.row("Extra arguments", "Anything else to pass to llama-server, added last. Example: --no-mmproj", text(draft.extraArgs, "--flag value", TEXT_WIDTH));
@@ -884,20 +923,23 @@ public class ModelsMenu implements ContentMenu {
         }
     }
 
-    private Element withBrowse(TextFieldOverlay field) {
+    // A path field with a Browse button. directory is where the dialog opens, null for its own choice.
+    private Element withBrowse(Setting<String> setting, String placeholder, String filterName, Path directory, String... extensions) {
         Container box = Components.transparent(TEXT_WIDTH, CONTROL_HEIGHT);
+        TextFieldOverlay field = text(setting, placeholder, TEXT_WIDTH - 90);
         field.setPosition(0, 0);
         box.addElement(field);
         ButtonOverlay browse = secondaryButton("Browse", 80, CONTROL_HEIGHT);
         browse.setPosition(TEXT_WIDTH - 80, 0);
-        browse.onAction(() -> FileDialog.open()
-                .filter("Jinja template", "jinja", "j2", "txt")
-                .onSelect(path -> {
-                    draft.chatTemplate.set(path.toString());
-                    changed();
-                    redraw();
-                })
-                .show());
+        browse.onAction(() -> {
+            FileDialog dialog = FileDialog.open().filter(filterName, extensions);
+            if (directory != null) dialog.defaultPath(directory);
+            dialog.onSelect(path -> {
+                setting.set(path.toString());
+                changed();
+                redraw();
+            }).show();
+        });
         box.addElement(browse);
         return box;
     }
@@ -910,8 +952,8 @@ public class ModelsMenu implements ContentMenu {
 
         f.section("Custom llama endpoint");
         f.row("Use cloud endpoint", "Send chat to the endpoint below. The local model isn't loaded while this is on.", toggle(draft.cloudEnabled));
-        f.row("Endpoint URL", "The server's address, e.g. http://192.168.1.20:8080 or https://llama.example.com/v1.",
-                text(draft.cloudUrl, "https://your-server:8080", TEXT_WIDTH));
+        f.row("Endpoint URL", "The server's address, e.g. http://192.168.1.20:9931 or https://llama.example.com/v1.",
+                text(draft.cloudUrl, "https://your-server:9931", TEXT_WIDTH));
         f.row("API key", "Sent as a bearer token. Stored encrypted on this computer. Leave blank if the endpoint is open.",
                 passwordField("optional", draft.getCloudApiKey(), draft::setCloudApiKey));
         f.row("Model name", "Sent as the model in each request. Blank lets the server use whatever it has loaded.",

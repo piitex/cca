@@ -152,7 +152,7 @@ public final class ServerProcess {
         modelFile = model;
         plan = planLayers(model, settings);
 
-        List<String> parameters = ServerArgs.build(executable, model, settings, plan);
+        List<String> parameters = ServerArgs.build(executable, model, forModel(model, settings), plan);
         App.logger.info("Starting llama-server: {}", parameters);
 
         Path logFile = App.environment.getDataPath("server.log");
@@ -203,6 +203,21 @@ public final class ServerProcess {
         }
         stop();
         fail("llama-server did not finish loading within " + startTimeout.toSeconds() + "s; raise the load timeout in Models > Server, or see " + logFile);
+    }
+
+    // The settings are shared by every model, but llama-server won't start a model without experts
+    // when the expert cache is on, so it's left off for those.
+    private static ModelSettings forModel(Path model, ModelSettings settings) {
+        if (settings.moeCacheMb.get() <= 0) return settings;
+        try {
+            if (GgufInfo.read(model).expertModel()) return settings;
+        } catch (IOException e) {
+            App.logger.warn("Could not read {} to check for experts.", model.getFileName(), e);
+            return settings;
+        }
+        ModelSettings adjusted = settings.copy();
+        adjusted.moeCacheMb.set(0);
+        return adjusted;
     }
 
     // llama-server lets any web page call it by default. CCA isn't a browser, so only same-origin is allowed.
