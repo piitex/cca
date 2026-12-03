@@ -30,7 +30,8 @@ import static me.piitex.cca.ui.settings.SettingsUi.CONTROL_HEIGHT;
  * The App tab on the Updates screen: the version that's running, the latest release on GitHub and what's new in it.
  * The downloading and installing is AppUpdater's, which keeps going when this screen is closed.
  * <p>
- * GitHub is only asked once this tab is opened, or when the button is pressed.
+ * GitHub is asked when CCA starts, for the count on the Updates button, and from here once that answer is a few
+ * minutes old or when the button is pressed.
  */
 final class AppTab {
     private static final double BUTTON_WIDTH = 150;

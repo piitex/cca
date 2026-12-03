@@ -13,8 +13,10 @@ import me.piitex.cca.ui.creator.UserCreatorMenu;
 import me.piitex.cca.ui.settings.ModelsMenu;
 import me.piitex.cca.ui.settings.SettingsMenu;
 import me.piitex.cca.ui.settings.UpdatesMenu;
+import me.piitex.cca.update.AvailableUpdates;
 import me.piitex.engine.Window;
 import me.piitex.engine.WindowStyle;
+import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.CursorMode;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.color.Color;
@@ -48,6 +50,10 @@ public class MainMenu {
     private static final double PADDING = 28;
     // The space above and below the hubs' new button.
     private static final double CREATE_INSET = 16;
+    // The count of updates on their button, red whatever the theme so it reads as a notification.
+    private static final double COUNT_SIZE = 16;
+    private static final double COUNT_INSET = 2;
+    private static final Color COUNT_COLOR = new Color(0.93f, 0.23f, 0.21f, 1f);
 
     private enum Section {CHARACTERS, USERS, MODELS, UPDATES, SETTINGS}
 
@@ -88,9 +94,12 @@ public class MainMenu {
 
     private int windowWidth;
     private int windowHeight;
+    // The count the top bar was last drawn with.
+    private int shownUpdates;
 
     public MainMenu() {
         createMenu();
+        AvailableUpdates.watch(() -> Scheduler.runLater(this::refreshUpdateCount));
     }
 
     private void createMenu() {
@@ -183,9 +192,11 @@ public class MainMenu {
             x += tab.tab().getWidth() + TAB_GAP;
         }
 
+        shownUpdates = AvailableUpdates.count();
         double right = width - TOP_BAR_INSET;
         for (NavItem item : NAV_ICONS) {
             NavTab tab = buildNavTab(item, false);
+            if (item.section() == Section.UPDATES && shownUpdates > 0) addUpdateCount(tab.tab(), shownUpdates);
             right -= tab.tab().getWidth();
             tab.tab().setPosition(right, tabY);
             topBar.addElement(tab.tab());
@@ -229,6 +240,35 @@ public class MainMenu {
             tab.setTooltip(item.label());
         }
         return new NavTab(tab, icon, label);
+    }
+
+    // A red circle with the number over the top left of the icon.
+    private void addUpdateCount(Container tab, int updates) {
+        String tooltip = updates == 1 ? "1 update available" : updates + " updates available";
+        tab.setTooltip(tooltip);
+
+        Container circle = new Container(COUNT_SIZE, COUNT_SIZE);
+        Components.fill(circle, COUNT_COLOR);
+        circle.getStyling().setHoverColor(COUNT_COLOR);
+        circle.getStyling().setBorderThickness(0f);
+        circle.getStyling().setCornerRadius((float) (COUNT_SIZE / 2));
+        circle.setPosition(COUNT_INSET, COUNT_INSET);
+        circle.setTooltip(tooltip);
+        circle.setCursorMode(CursorMode.POINTER);
+        circle.onMouseClick(event -> showSection(Section.UPDATES));
+
+        TextOverlay number = new TextOverlay(String.valueOf(updates), 11f, Color.WHITE);
+        number.setTextColor(Color.WHITE); // The constructor's color is replaced by the theme's.
+        number.setPosition((COUNT_SIZE - number.getWidth()) / 2.0, (COUNT_SIZE - number.getHeight()) / 2.0);
+        number.setCursorMode(CursorMode.POINTER);
+        number.onMouseClick(event -> showSection(Section.UPDATES));
+        circle.addElement(number);
+        tab.addElement(circle);
+    }
+
+    // The top bar is only redrawn when the number has changed.
+    private void refreshUpdateCount() {
+        if (AvailableUpdates.count() != shownUpdates) renderTopBar();
     }
 
     private void highlightActiveNav() {
@@ -304,6 +344,8 @@ public class MainMenu {
 
     // Everything in the content area is rebuilt from scratch. Menus call this when they change.
     public void renderContent() {
+        // The Updates screen redraws after its own lookups, which can change the number on its button.
+        refreshUpdateCount();
         Components.clear(content);
 
         double contentWidth = content.getWidth();

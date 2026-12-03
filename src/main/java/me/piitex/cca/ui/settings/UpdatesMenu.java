@@ -5,6 +5,7 @@ import me.piitex.cca.ui.Components;
 import me.piitex.cca.ui.ContentMenu;
 import me.piitex.cca.ui.MainMenu;
 import me.piitex.cca.update.AppUpdater;
+import me.piitex.cca.update.AvailableUpdates;
 import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.containers.Container;
@@ -55,7 +56,8 @@ public class UpdatesMenu implements ContentMenu {
     // Installs and downloads outlive this screen, so it stops listening when it closes.
     private final Runnable installerEvent = () -> Scheduler.runLater(this::installerChanged);
     private final Runnable updaterEvent = () -> Scheduler.runLater(this::updaterChanged);
-    private Tab activeTab = Tab.BACKEND;
+    // Starts on the App tab if that's where the only update is, so the count on the button leads to it.
+    private Tab activeTab = AvailableUpdates.app() && !AvailableUpdates.backend() ? Tab.APP : Tab.BACKEND;
     private boolean closed;
 
     public UpdatesMenu(MainMenu owner) {

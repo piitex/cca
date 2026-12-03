@@ -38,6 +38,16 @@ public final class BackendReleases {
     }
 
     public record Result(List<Listing> listings, Instant checked) {
+        // A newer build of the same kind as the installed backend, or null if there isn't one or nothing is installed.
+        public Offer updateFor(InstalledBackend installed) {
+            if (installed == null) return null;
+            for (Listing listing : listings) {
+                if (!listing.variant().id().equals(installed.variantId())) continue;
+                Offer offer = listing.offer();
+                return offer != null && offer.build() > installed.build() ? offer : null;
+            }
+            return null;
+        }
     }
 
     // Read without a lock, a lookup holds the fetch lock for as long as GitHub takes to answer.

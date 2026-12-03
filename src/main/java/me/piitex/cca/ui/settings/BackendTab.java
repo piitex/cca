@@ -14,6 +14,7 @@ import me.piitex.cca.backend.model.HardwareProbe;
 import me.piitex.cca.backend.model.ModelLibrary;
 import me.piitex.cca.theme.Palette;
 import me.piitex.cca.ui.Components;
+import me.piitex.cca.update.AvailableUpdates;
 import me.piitex.engine.io.download.Download;
 import me.piitex.engine.io.download.DownloadState;
 import me.piitex.engine.scheduler.Scheduler;
@@ -117,7 +118,7 @@ final class BackendTab {
 
     private void current(SettingsForm f) {
         Listing latest = installed == null ? null : listingFor(installed.variantId());
-        boolean update = latest != null && latest.offer() != null && latest.offer().build() > installed.build();
+        boolean update = releases != null && releases.updateFor(installed) != null;
 
         ButtonOverlay check = Components.secondaryButton(checking ? "Checking..." : "Check for updates", 13f, CHECK_WIDTH, CONTROL_HEIGHT);
         check.setEnabled(!checking && !installer.isBusy());
@@ -342,6 +343,7 @@ final class BackendTab {
         Thread.ofVirtual().name("backend-scan").start(() -> {
             scanning("Reading the installed backend", 0);
             InstalledBackend found = InstalledBackend.read(App.environment.getDataPath("backend"));
+            AvailableUpdates.installedBackend(found);
             scanning("Looking for graphics cards", 1 / 3.0);
             DeviceScan.Result scan = DeviceScan.get();
             scanning("Asking the backend which devices it can use", 2 / 3.0);

@@ -46,11 +46,11 @@ but have had little testing. Please report problems you run into.
 
 ## Privacy
 
-CCA has no telemetry and no account. It only talks to the network when you ask it to:
+CCA has no telemetry and no account. This is what it talks to the network for:
 
 * **Hugging Face**, to browse and download models
-* **GitHub**, to find and download llama.cpp releases, and new versions of CCA when you open the
-  Updates screen's App tab
+* **GitHub**, to find and download llama.cpp releases and new versions of CCA. It looks for newer ones
+  each time it starts, to show a count on the Updates button, and downloads nothing until you ask
 * **The server or cloud endpoint you configure**, to generate replies. Your messages go there, so
   choose one you trust.
 

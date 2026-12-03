@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Updates screen, App tab: checks GitHub for a new version of CCA, shows what's new and downloads it with a
   checksum check. On Windows it then opens the installer; on Linux and macOS it says how to install it
+- A red count on the Updates button when there's a newer CCA or a newer build of the installed backend, looked
+  up when CCA starts
 - Editing a character straight from its chat: the Edit Character button, its avatar or a message's right click menu
 - Chat avatar options: seven shapes, corner roundness, borders and the size of your own picture
 - Tabs along the top, with searchable pages of portrait cards that show their buttons on hover and a button for a
