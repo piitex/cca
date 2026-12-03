@@ -211,7 +211,7 @@ public final class ChatCompletion {
         request.put("min_p", settings.minP.get());
         request.put("top_k", settings.topK.get());
         request.put("repeat_penalty", settings.repeatPenalty.get());
-        request.put("repeat_last_n", settings.repeatLastN.get());
+        request.put("repeat_last_n", window(settings.repeatLastN));
         request.put("presence_penalty", settings.presencePenalty.get());
         request.put("frequency_penalty", settings.frequencyPenalty.get());
 
@@ -222,7 +222,7 @@ public final class ChatCompletion {
         if (settings.dryMultiplier.get() > 0) {
             request.put("dry_base", settings.dryBase.get());
             request.put("dry_allowed_length", settings.dryAllowedLength.get());
-            request.put("dry_penalty_last_n", settings.dryPenaltyLastN.get());
+            request.put("dry_penalty_last_n", window(settings.dryPenaltyLastN));
         }
         putIfChanged(request, "xtc_probability", settings.xtcProbability);
         if (settings.xtcProbability.get() > 0) request.put("xtc_threshold", settings.xtcThreshold.get());
@@ -252,6 +252,11 @@ public final class ChatCompletion {
         for (String name : otherNames) stop.put("\n" + name + ":");
         request.put("stop", stop);
         return request;
+    }
+
+    // -1 means the whole context. llama-server rejects negative numbers, so send the context size instead.
+    private int window(Setting<Integer> setting) {
+        return setting.get() < 0 ? settings.contextSize.get() : setting.get();
     }
 
     private static void putIfChanged(JSONObject request, String key, Setting<? extends Number> setting) {

@@ -13,6 +13,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - New ideas in the Generate with AI window: the model suggests fresh descriptions to start from, each drawn from
   different settings, or for a user, different ties to the character
 
+### Fixed
+- Setting the repeat or DRY window to -1 (the whole context) made every reply fail on current llama.cpp builds
+
 ### Changed
 - What's new on the Updates screen's App tab shows the release notes formatted
 - In the roleplay chat style your picture is the same size as the character's, set by Portrait width and height.
