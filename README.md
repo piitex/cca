@@ -35,6 +35,8 @@ but have had little testing. Please report problems you run into.
 ## Features
 
 * Character cards: create, import and export (SillyTavern- and BackyardAI-style PNG cards)
+* Generate with AI: describe a character or user and your model writes the persona, first message, scenario
+  and lorebook for you to check and edit
 * Users (personas), lorebooks, chat history and folders
 * Run a model on your own machine: CCA downloads the right llama.cpp build and models from Hugging Face
 * Or use an OpenAI-compatible server on your network or in the cloud

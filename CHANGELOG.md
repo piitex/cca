@@ -5,6 +5,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Generate with AI in the character and user creators: describe who you want and the model writes the name, persona,
+  first message, scenario and lorebook. Keep, skip or rewrite each part, or ask for a change, before it goes into
+  the form. Nothing is saved until you create or save as usual
+
 ### Changed
 - What's new on the Updates screen's App tab shows the release notes formatted
 - In the roleplay chat style your picture is the same size as the character's, set by Portrait width and height.

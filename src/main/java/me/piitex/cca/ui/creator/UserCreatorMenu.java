@@ -2,6 +2,9 @@ package me.piitex.cca.ui.creator;
 
 import com.drew.imaging.ImageProcessingException;
 import me.piitex.cca.App;
+import me.piitex.cca.backend.server.ProfileWriter;
+import me.piitex.cca.backend.server.ProfileWriter.Kind;
+import me.piitex.cca.backend.server.ProfileWriter.Part;
 import me.piitex.cca.card.CardImporter;
 import me.piitex.cca.model.User;
 import me.piitex.cca.theme.Palette;
@@ -19,6 +22,10 @@ import me.piitex.engine.ui.scroll.ScrollContainer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 // Creates a user, or edits one when a user is passed in. Same as the character creator without the chat setup.
 // Steps: details, lorebook, finish.
@@ -31,6 +38,10 @@ public class UserCreatorMenu extends CreatorMenu {
     private TextAreaOverlay personaField;
     private final LorebookStep lore;
     private final PlaceholderList placeholders;
+
+    private final GenerateDialog writer = new GenerateDialog(Kind.USER);
+    // Takes back the last thing the model filled in, null when there's nothing to.
+    private Runnable undoFill;
 
     // The id follows the name until they type in the id field themselves.
     private boolean idEdited = false;
@@ -136,9 +147,10 @@ public class UserCreatorMenu extends CreatorMenu {
         double fieldWidth = fieldWidth(scroll, width);
 
         double y = 0;
-        // Importing replaces everything in the form, which is wrong when editing.
-        if (!isEditing()) {
-            y = placeImportButton(scroll, y, fieldWidth, this::pickUserCard);
+        // Importing replaces everything in the form, which is wrong when editing. Generating asks before replacing.
+        y = placeFillButtons(scroll, y, fieldWidth, this::generate, isEditing() ? null : this::pickUserCard);
+        if (undoFill != null) {
+            y = placeFilledNotice(scroll, y, fieldWidth, saveLabel(), undoFill);
         }
         y = placeField(scroll, "Name", nameField, y, fieldWidth, 36);
         y = placeField(scroll, "User ID", idField, y, fieldWidth, 36);
@@ -177,6 +189,39 @@ public class UserCreatorMenu extends CreatorMenu {
                 .show();
     }
 
+    private void generate() {
+        Map<Part, String> form = new EnumMap<>(Part.class);
+        form.put(Part.NAME, nameField.getText());
+        form.put(Part.PERSONA, personaField.getText());
+        form.put(Part.LOREBOOK, ProfileWriter.loreText(lore.entries()));
+        writer.open(new GenerateDialog.Form(form, null, ""), this::fill);
+    }
+
+    private void fill(Map<Part, String> parts) {
+        List<Runnable> undo = new ArrayList<>();
+        String name = parts.get(Part.NAME);
+        if (name != null) {
+            allowName(name);
+            undo.add(replace(nameField, name));
+            // setText doesn't fire the name listener, so the id has to be filled here.
+            if (!idEdited) undo.add(replace(idField, slugify(name)));
+        }
+        if (parts.containsKey(Part.PERSONA)) undo.add(replace(personaField, parts.get(Part.PERSONA)));
+        if (parts.containsKey(Part.LOREBOOK)) undo.add(lore.add(ProfileWriter.lore(parts.get(Part.LOREBOOK))));
+        undoFill = () -> {
+            undo.forEach(Runnable::run);
+            undoFill = null;
+            fieldEdited();
+            owner.renderContent();
+        };
+        fieldEdited();
+        owner.renderContent();
+    }
+
+    private String saveLabel() {
+        return isEditing() ? "Save Changes" : "Create User";
+    }
+
     private Element buildFinishStep(double width, double height) {
         ScrollContainer scroll = new ScrollContainer(width, height);
         double fieldWidth = fieldWidth(scroll, width);
@@ -202,7 +247,7 @@ public class UserCreatorMenu extends CreatorMenu {
         scroll.addElement(personaPreview);
         y += personaPreview.getHeight() + 20;
 
-        ButtonOverlay create = Components.accentButton(isEditing() ? "Save Changes" : "Create User", 15f, 200, 44);
+        ButtonOverlay create = Components.accentButton(saveLabel(), 15f, 200, 44);
         create.setPosition(0, y);
         create.onAction(this::submit);
         scroll.addElement(create);

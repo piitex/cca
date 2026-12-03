@@ -3,6 +3,9 @@ package me.piitex.cca.ui.creator;
 import com.drew.imaging.ImageProcessingException;
 import me.piitex.cca.App;
 import me.piitex.cca.backend.server.DialogueFormat;
+import me.piitex.cca.backend.server.ProfileWriter;
+import me.piitex.cca.backend.server.ProfileWriter.Kind;
+import me.piitex.cca.backend.server.ProfileWriter.Part;
 import me.piitex.cca.card.CardImporter;
 import me.piitex.cca.model.Character;
 import me.piitex.cca.model.User;
@@ -26,7 +29,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 // Creates a new character, or edits one when a character is passed in.
@@ -55,6 +60,12 @@ public class CharacterCreatorMenu extends CreatorMenu {
 
     // The picture behind this character's chats. Like the icon, it's only copied into the character's folder when they save.
     private Path backgroundFile;
+
+    private final GenerateDialog characterWriter = new GenerateDialog(Kind.CHARACTER);
+    private final GenerateDialog userWriter = new GenerateDialog(Kind.USER);
+    // Takes back the last thing the model filled in on the character or user step, null when there's nothing to.
+    private Runnable undoCharacterFill;
+    private Runnable undoUserFill;
 
     // Templates to fill the user from, read once when the creator opens.
     private final List<User> users = new ArrayList<>(User.loadAll(App.environment));
@@ -207,9 +218,10 @@ public class CharacterCreatorMenu extends CreatorMenu {
         double fieldWidth = fieldWidth(scroll, width);
 
         double y = 0;
-        // Importing replaces everything in the form, which is wrong when editing.
-        if (!isEditing()) {
-            y = placeImportButton(scroll, y, fieldWidth, this::pickCharacterCard);
+        // Importing replaces everything in the form, which is wrong when editing. Generating asks before replacing.
+        y = placeFillButtons(scroll, y, fieldWidth, this::generateCharacter, isEditing() ? null : this::pickCharacterCard);
+        if (undoCharacterFill != null) {
+            y = placeFilledNotice(scroll, y, fieldWidth, saveLabel(), undoCharacterFill);
         }
         y = placeField(scroll, "Name", nameField, y, fieldWidth, 36);
         y = placeField(scroll, "Character ID", idField, y, fieldWidth, 36);
@@ -284,6 +296,72 @@ public class CharacterCreatorMenu extends CreatorMenu {
         }
     }
 
+    private void generateCharacter() {
+        Map<Part, String> form = new EnumMap<>(Part.class);
+        form.put(Part.NAME, nameField.getText());
+        form.put(Part.PERSONA, personaField.getText());
+        form.put(Part.FIRST_MESSAGE, firstMessageField.getText());
+        form.put(Part.SCENARIO, scenarioField.getText());
+        form.put(Part.LOREBOOK, ProfileWriter.loreText(lore.entries()));
+        characterWriter.open(new GenerateDialog.Form(form, null, replyFormatField.getText()), this::fillCharacter);
+    }
+
+    private void fillCharacter(Map<Part, String> parts) {
+        List<Runnable> undo = new ArrayList<>();
+        String name = parts.get(Part.NAME);
+        if (name != null) {
+            allowName(name);
+            undo.add(replace(nameField, name));
+            // setText doesn't fire the name listener, so the id has to be filled here.
+            if (!idEdited) undo.add(replace(idField, slugify(name)));
+        }
+        if (parts.containsKey(Part.PERSONA)) undo.add(replace(personaField, parts.get(Part.PERSONA)));
+        if (parts.containsKey(Part.FIRST_MESSAGE)) undo.add(replace(firstMessageField, parts.get(Part.FIRST_MESSAGE)));
+        if (parts.containsKey(Part.SCENARIO)) undo.add(replace(scenarioField, parts.get(Part.SCENARIO)));
+        if (parts.containsKey(Part.LOREBOOK)) undo.add(lore.add(ProfileWriter.lore(parts.get(Part.LOREBOOK))));
+        undoCharacterFill = () -> {
+            undo.forEach(Runnable::run);
+            undoCharacterFill = null;
+            fieldEdited();
+            owner.renderContent();
+        };
+        fieldEdited();
+        owner.renderContent();
+    }
+
+    private void generateUser() {
+        Map<Part, String> form = new EnumMap<>(Part.class);
+        form.put(Part.NAME, userNameField.getText());
+        form.put(Part.PERSONA, userPersonaField.getText());
+        form.put(Part.LOREBOOK, ProfileWriter.loreText(userLore.entries()));
+        ProfileWriter.Companion character = new ProfileWriter.Companion(nameField.getText(), personaField.getText(), scenarioField.getText());
+        boolean described = !(character.name() + character.persona() + character.scenario()).isBlank();
+        userWriter.open(new GenerateDialog.Form(form, described ? character : null, ""), this::fillUser);
+    }
+
+    private void fillUser(Map<Part, String> parts) {
+        List<Runnable> undo = new ArrayList<>();
+        String name = parts.get(Part.NAME);
+        if (name != null) {
+            allowName(name);
+            undo.add(replace(userNameField, name));
+        }
+        if (parts.containsKey(Part.PERSONA)) undo.add(replace(userPersonaField, parts.get(Part.PERSONA)));
+        if (parts.containsKey(Part.LOREBOOK)) undo.add(userLore.add(ProfileWriter.lore(parts.get(Part.LOREBOOK))));
+        undoUserFill = () -> {
+            undo.forEach(Runnable::run);
+            undoUserFill = null;
+            fieldEdited();
+            owner.renderContent();
+        };
+        fieldEdited();
+        owner.renderContent();
+    }
+
+    private String saveLabel() {
+        return isEditing() ? "Save Changes" : "Create Character";
+    }
+
     private Element buildChatStep(double width, double height) {
         ScrollContainer scroll = new ScrollContainer(width, height);
         double fieldWidth = fieldWidth(scroll, width);
@@ -346,7 +424,10 @@ public class CharacterCreatorMenu extends CreatorMenu {
         ScrollContainer scroll = new ScrollContainer(width, height);
         double fieldWidth = fieldWidth(scroll, width);
 
-        double y = 0;
+        double y = placeFillButtons(scroll, 0, fieldWidth, this::generateUser, null);
+        if (undoUserFill != null) {
+            y = placeFilledNotice(scroll, y, fieldWidth, saveLabel(), undoUserFill);
+        }
         if (!users.isEmpty()) {
             DropdownOverlay<String> picker = new DropdownOverlay<>(fieldWidth, 36);
             picker.setFontSize(14f);
@@ -419,7 +500,7 @@ public class CharacterCreatorMenu extends CreatorMenu {
         scroll.addElement(personaPreview);
         y += personaPreview.getHeight() + 20;
 
-        ButtonOverlay create = Components.accentButton(isEditing() ? "Save Changes" : "Create Character", 15f, 200, 44);
+        ButtonOverlay create = Components.accentButton(saveLabel(), 15f, 200, 44);
         create.setPosition(0, y);
         create.onAction(this::submit);
         scroll.addElement(create);

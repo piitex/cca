@@ -6,6 +6,7 @@ import me.piitex.cca.theme.Palette;
 import me.piitex.cca.ui.Components;
 import me.piitex.cca.ui.ContentMenu;
 import me.piitex.cca.ui.FieldWarning;
+import me.piitex.cca.ui.GrammarChecker;
 import me.piitex.cca.ui.MainMenu;
 import me.piitex.engine.input.FileDialog;
 import me.piitex.engine.ui.CursorMode;
@@ -16,6 +17,9 @@ import me.piitex.engine.ui.icons.Feather;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
 import me.piitex.engine.ui.overlays.IconOverlay;
 import me.piitex.engine.ui.overlays.ImageOverlay;
+import me.piitex.engine.ui.overlays.TextAreaOverlay;
+import me.piitex.engine.ui.overlays.TextFieldOverlay;
+import me.piitex.engine.ui.overlays.TextFlowOverlay;
 import me.piitex.engine.ui.overlays.TextOverlay;
 import me.piitex.engine.ui.scroll.ScrollContainer;
 import me.piitex.engine.ui.theme.Theme;
@@ -243,21 +247,55 @@ public abstract class CreatorMenu implements ContentMenu {
         return fieldY + fieldHeight + 18;
     }
 
-    // "Import Card..." with the last error under it.
-    protected double placeImportButton(ScrollContainer scroll, double y, double width, Runnable onImport) {
-        double buttonWidth = Math.min(180, width);
-        ButtonOverlay importButton = Components.secondaryButton("Import Card...", 13f, buttonWidth, 36);
-        importButton.getStyling().setBorderThickness(1f);
-        importButton.getStyling().setBorderColor(Palette.border());
-        importButton.setPosition(0, y);
-        importButton.onAction(onImport);
-        scroll.addElement(importButton);
+    // The ways to fill a step in without typing: "Generate with AI", and "Import Card..." with the last import error
+    // under it. onImport is null where there's nothing to import.
+    protected double placeFillButtons(ScrollContainer scroll, double y, double width, Runnable onGenerate, Runnable onImport) {
+        double buttonWidth = Math.min(180, onImport == null ? width : (width - 10) / 2);
+        ButtonOverlay generate = Components.accentButton("Generate with AI", 13f, buttonWidth, 36);
+        generate.setIcon(Feather.ZAP);
+        generate.setPosition(0, y);
+        generate.onAction(onGenerate);
+        scroll.addElement(generate);
+
+        if (onImport != null) {
+            ButtonOverlay importButton = Components.secondaryButton("Import Card...", 13f, buttonWidth, 36);
+            importButton.getStyling().setBorderThickness(1f);
+            importButton.getStyling().setBorderColor(Palette.border());
+            importButton.setPosition(buttonWidth + 10, y);
+            importButton.onAction(onImport);
+            scroll.addElement(importButton);
+        }
         double next = y + 36 + 10;
 
-        if (error != null) {
+        if (onImport != null && error != null) {
             next = placeError(scroll, next) + 8;
         }
         return next + 8;
+    }
+
+    // Says the model filled the step in, with the way to take it back. Returns the y for the next one.
+    protected double placeFilledNotice(ScrollContainer scroll, double y, double width, String saveLabel, Runnable undo) {
+        double padding = 12, buttonWidth = 80, buttonHeight = 30;
+        TextFlowOverlay text = new TextFlowOverlay("Filled in by the model. Check what it wrote and change anything you like. "
+                + "Nothing is saved until you press " + saveLabel + ".", Math.max(0, width - buttonWidth - 3 * padding), 12f, Palette.text());
+        double height = Math.max(text.getHeight(), buttonHeight) + 2 * padding;
+
+        Container box = new Container(width, height);
+        Components.fill(box, Palette.tint());
+        box.getStyling().setBorderThickness(1f);
+        box.getStyling().setBorderColor(Palette.accent());
+        box.getStyling().setCornerRadius(12f);
+        text.setPosition(padding, (height - text.getHeight()) / 2);
+        box.addElement(text);
+
+        ButtonOverlay button = Components.secondaryButton("Undo", 12f, buttonWidth, buttonHeight);
+        button.setPosition(width - padding - buttonWidth, (height - buttonHeight) / 2);
+        button.onAction(undo);
+        box.addElement(button);
+
+        box.setPosition(0, y);
+        scroll.addElement(box);
+        return y + height + 16;
     }
 
     protected double placeError(ScrollContainer scroll, double y) {
@@ -354,6 +392,26 @@ public abstract class CreatorMenu implements ContentMenu {
                     owner.renderContent();
                 })
                 .show();
+    }
+
+    // Filling in from the model. Each returns the way to put back what was there.
+
+    protected static Runnable replace(TextFieldOverlay field, String text) {
+        String before = field.getText();
+        field.setText(text);
+        return () -> field.setText(before);
+    }
+
+    protected static Runnable replace(TextAreaOverlay area, String text) {
+        String before = area.getText();
+        area.setText(text);
+        return () -> area.setText(before);
+    }
+
+    // So the spell checker doesn't underline a name the model made up.
+    protected static void allowName(String name) {
+        GrammarChecker checker = GrammarChecker.shared();
+        if (checker != null) checker.allow(name);
     }
 
     // Id helpers

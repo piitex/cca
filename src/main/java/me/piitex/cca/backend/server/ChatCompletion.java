@@ -57,6 +57,7 @@ public final class ChatCompletion {
     private final Listener listener;
 
     private volatile boolean cancelled;
+    private volatile boolean truncated;
     private volatile InputStream body;
 
     private ChatCompletion(JSONArray messages, String userName, List<String> otherNames, int maxTokens, String grammar, Listener listener) {
@@ -75,7 +76,15 @@ public final class ChatCompletion {
 
     // For a group chat, otherNames are the characters the reply must not write for.
     public static ChatCompletion start(JSONArray messages, String userName, List<String> otherNames, int maxTokens, String grammar, Listener listener) {
-        ChatCompletion completion = new ChatCompletion(messages, userName, otherNames, maxTokens, grammar, listener);
+        return run(new ChatCompletion(messages, userName, otherNames, maxTokens, grammar, listener));
+    }
+
+    // For writing something that isn't a chat reply, so no names end it early.
+    public static ChatCompletion write(JSONArray messages, int maxTokens, String grammar, Listener listener) {
+        return run(new ChatCompletion(messages, null, List.of(), maxTokens, grammar, listener));
+    }
+
+    private static ChatCompletion run(ChatCompletion completion) {
         Thread.ofVirtual().name("chat-completion").start(completion::run);
         return completion;
     }
@@ -97,6 +106,11 @@ public final class ChatCompletion {
         return cancelled;
     }
 
+    // The reply stopped because it reached the token limit. Set by the time onComplete is called.
+    public boolean isTruncated() {
+        return truncated;
+    }
+
     private void run() {
         StringBuilder raw = new StringBuilder();
         StringBuilder reasoning = new StringBuilder();
@@ -116,7 +130,8 @@ public final class ChatCompletion {
         } catch (IOException e) {
             if (!cancelled) {
                 App.logger.error("Chat completion failed!", e);
-                listener.onError("Lost connection to the model: " + e.getMessage());
+                // A refused connection comes without a message.
+                listener.onError(e.getMessage() == null ? "Couldn't connect to the model." : "Lost connection to the model: " + e.getMessage());
                 return;
             }
         } catch (ReplyError e) {
@@ -233,7 +248,7 @@ public final class ChatCompletion {
         stop.put("<|im_end|>");
         stop.put("<|end_of_text|>");
         stop.put("</s>");
-        stop.put("\n" + userName + ":");
+        if (userName != null) stop.put("\n" + userName + ":");
         for (String name : otherNames) stop.put("\n" + name + ":");
         request.put("stop", stop);
         return request;
@@ -244,7 +259,7 @@ public final class ChatCompletion {
     }
 
     // Adds the chunk's text to raw (and reasoning if the server sends it separately). Returns true once it's finished.
-    private static boolean processChunk(String data, StringBuilder raw, StringBuilder reasoning) throws ReplyError {
+    private boolean processChunk(String data, StringBuilder raw, StringBuilder reasoning) throws ReplyError {
         JSONObject chunk;
         try {
             chunk = new JSONObject(data);
@@ -267,7 +282,10 @@ public final class ChatCompletion {
                     reasoning.append(delta.getString("reasoning_content"));
                 }
             }
-            if (choice.has("finish_reason") && !choice.isNull("finish_reason")) finished = true;
+            if (choice.has("finish_reason") && !choice.isNull("finish_reason")) {
+                finished = true;
+                if (choice.optString("finish_reason").equals("length")) truncated = true;
+            }
         }
         return finished;
     }

@@ -50,6 +50,16 @@ final class LorebookStep {
         return entries;
     }
 
+    // Adds entries on top of the ones there, replacing any with the same keyword. Returns the way to undo that.
+    Runnable add(Map<String, String> added) {
+        Map<String, String> before = new LinkedHashMap<>(entries);
+        entries.putAll(added);
+        return () -> {
+            entries.clear();
+            entries.putAll(before);
+        };
+    }
+
     Element build(double width, double height) {
         ScrollContainer scroll = new ScrollContainer(width, height);
         double fieldWidth = creator.fieldWidth(scroll, width);
