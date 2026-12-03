@@ -100,6 +100,6 @@ how you use them.
 
 ## License
 
-CCA is released under the [MIT License](LICENSE). It is built on RenGL, which is source-available under
-its own license, and uses other libraries and bundled files listed in
+CCA is released under the [MIT License](LICENSE). It is built on [RenGL](https://github.com/piitex/RenGL),
+which is licensed under Apache-2.0, and uses other libraries and bundled files listed in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

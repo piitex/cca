@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.1] - Unreleased
+## [1.1] - 2026-12-02
 
 ### Added
 - Updates screen, App tab: checks GitHub for a new version of CCA, shows what's new and downloads it with a
