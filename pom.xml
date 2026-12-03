@@ -6,7 +6,7 @@
 
     <groupId>me.piitex.cca</groupId>
     <artifactId>cca</artifactId>
-    <version>1.1</version>
+    <version>1.2</version>
 
     <name>CCA</name>
     <description>Desktop app for chatting with AI characters, built on RenGL.</description>
