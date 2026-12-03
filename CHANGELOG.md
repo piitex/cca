@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - What's new on the Updates screen's App tab shows the release notes formatted
+- In the roleplay chat style your picture is the same size as the character's, set by Portrait width and height.
+  The separate setting for your size is gone
 
 ## [1.1] - 2026-12-02
 

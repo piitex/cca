@@ -85,9 +85,8 @@ final class ChatTab {
                 f.row("Corner roundness", "How round the corners are, as a percent of the avatar's short side.", SettingsUi.intSpinner(draft.avatarRoundness, 0, 50, 1, this::edited));
             }
             if (roleplay) {
-                f.row("Portrait width", "How wide the character's picture is on each message.", SettingsUi.intSpinner(draft.portraitWidth, 16, 600, 1, this::edited));
-                f.row("Portrait height", "How tall the character's picture is on each message.", SettingsUi.intSpinner(draft.portraitHeight, 16, 600, 1, this::edited));
-                f.row("Your size", "How big your own picture is on each message.", SettingsUi.intSpinner(draft.avatarUserSize, 16, 256, 1, this::edited));
+                f.row("Portrait width", "How wide the picture is on each message.", SettingsUi.intSpinner(draft.portraitWidth, 16, 600, 1, this::edited));
+                f.row("Portrait height", "How tall the picture is on each message.", SettingsUi.intSpinner(draft.portraitHeight, 16, 600, 1, this::edited));
             } else {
                 f.row("Width", "How wide an avatar is. Type any size.", SettingsUi.intSpinner(draft.avatarWidth, 16, 256, 1, this::edited));
                 f.row("Height", "How tall an avatar is. Type any size.", SettingsUi.intSpinner(draft.avatarHeight, 16, 256, 1, this::edited));

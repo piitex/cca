@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * Each message is a full width card with the speaker's picture and name on top, then the text at a bigger
  * size. Made for replies that are a few paragraphs long.
  * <p>
- * The character gets a big portrait and the user a small badge, so the character stays the focus.
+ * The character and the user get the same portrait.
  * "Dialogue" and *actions* are colored differently from the narration.
  */
 final class RoleplayChatStyle implements ChatStyle {
@@ -63,7 +63,7 @@ final class RoleplayChatStyle implements ChatStyle {
         double innerWidth = Math.max(0, width - 2 * CARD_PADDING);
 
         Element picture = !avatars.shownFor(fromUser) ? null
-                : fromUser ? ChatAvatars.user(user, avatars.userSize(), avatars.userSize(), avatars)
+                : fromUser ? ChatAvatars.user(user, avatars.portraitWidth(), avatars.portraitHeight(), avatars)
                 : ChatAvatars.character(speaker, avatars.portraitWidth(), avatars.portraitHeight(), avatars, actions.editCharacter());
 
         String name = fromUser ? ChatAvatars.userName(user) : speaker.name();
@@ -96,8 +96,8 @@ final class RoleplayChatStyle implements ChatStyle {
             card.addElement(picture);
         }
 
-        // Top of the portrait for the character, centered on the small badge for the user.
-        double nameY = fromUser || picture == null ? CARD_PADDING + (headerHeight - nameText.getHeight()) / 2.0 : CARD_PADDING + 4;
+        // Near the top of the portrait.
+        double nameY = picture == null ? CARD_PADDING : CARD_PADDING + 4;
         nameText.setPosition(CARD_PADDING + pictureWidth, nameY);
         card.addElement(nameText);
 

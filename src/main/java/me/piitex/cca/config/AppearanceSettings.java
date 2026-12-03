@@ -104,8 +104,6 @@ public final class AppearanceSettings extends Settings {
     public final Setting<Integer> avatarHeight = num("chat.avatar.height", 34);
     public final Setting<Integer> portraitWidth = num("chat.avatar.portraitWidth", 132);
     public final Setting<Integer> portraitHeight = num("chat.avatar.portraitHeight", 132);
-    // The user's badge in the roleplay style.
-    public final Setting<Integer> avatarUserSize = num("chat.avatar.userSize", 44);
 
     // The character hub, see ui.CharacterCards and ui.ItemHub.
     public final Setting<Integer> cardWidth = num("characters.card.width", 190);
