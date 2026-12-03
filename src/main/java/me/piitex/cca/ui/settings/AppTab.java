@@ -3,7 +3,6 @@ package me.piitex.cca.ui.settings;
 import me.piitex.cca.App;
 import me.piitex.cca.backend.local.BackendInstaller;
 import me.piitex.cca.backend.model.ModelLibrary;
-import me.piitex.cca.theme.Palette;
 import me.piitex.cca.ui.Components;
 import me.piitex.cca.ui.SystemOpen;
 import me.piitex.cca.update.AppReleases;
@@ -16,7 +15,10 @@ import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.download.DownloadBarContainer;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
+import me.piitex.engine.ui.overlays.FormattedTextOverlay;
 import me.piitex.engine.ui.overlays.TextFlowOverlay;
+import me.piitex.engine.ui.text.MarkdownFormatPreset;
+import me.piitex.engine.ui.text.TextStyle;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -185,10 +187,10 @@ final class AppTab {
     private void notes(SettingsForm f) {
         if (result == null || result.release() == null) return;
         Release release = result.release();
-        String notes = plain(release.notes());
+        String notes = shortened(release.notes());
 
         f.section("What's new in " + release.version());
-        if (!notes.isEmpty()) f.custom(new TextFlowOverlay(notes, f.width - 2 * CARD_PADDING, 12f, Palette.muted()));
+        if (!notes.isEmpty()) f.custom(formatted(notes, f.width - 2 * CARD_PADDING));
         f.row("Release page", "The full notes and every download are on GitHub.", pageButton(release));
         f.endCard();
     }
@@ -201,18 +203,31 @@ final class AppTab {
         return page;
     }
 
-    // The notes are Markdown, which is shown as plain text with the noisiest marks taken out. Tables are left to GitHub.
-    private static String plain(String markdown) {
-        String text = markdown.replace("\r", "")
-                .replaceAll("(?m)^\\|.*\\n?", "")
-                .replaceAll("(?m)^#{1,6}\\s*", "")
-                .replaceAll("\\[([^\\]]*)]\\([^)]*\\)", "$1")
-                .replace("**", "")
-                .replaceAll("\\*(?!\\s)([^*\\n]+?)(?<!\\s)\\*", "$1")
-                .replace("`", "")
-                .replaceAll("\\n{3,}", "\n\n")
-                .strip();
-        return text.length() > NOTES_LIMIT ? text.substring(0, NOTES_LIMIT) + "..." : text;
+    private static String shortened(String notes) {
+        String text = notes.strip();
+        if (text.length() <= NOTES_LIMIT) return text;
+        int end = text.lastIndexOf('\n', NOTES_LIMIT);
+        return text.substring(0, end > 0 ? end : NOTES_LIMIT).stripTrailing() + "\n\n...";
+    }
+
+    // The notes are Markdown. They're laid out at their full height, so the tab's own scroll moves them.
+    private static FormattedTextOverlay formatted(String markdown, double width) {
+        // No colors in the styles, so the text takes the theme's like the rest of the tab.
+        MarkdownFormatPreset preset = new MarkdownFormatPreset();
+        preset.setBodyStyle(TextStyle.of(12f));
+        preset.setCodeStyle(TextStyle.of(11f));
+        for (int level = 1; level <= 6; level++) {
+            preset.setHeadingStyle(level, TextStyle.bold(level == 1 ? 16f : level == 2 ? 14f : 13f));
+        }
+        preset.setHeadingSpacingBefore(14f);
+        preset.setParagraphSpacing(8f);
+
+        FormattedTextOverlay body = new FormattedTextOverlay(width, 1, preset);
+        body.setScrollbarVisible(false); // or the text would wrap narrower to leave room for one
+        body.setSource(markdown);
+        body.setHeight(Math.ceil(body.getHeight() + body.getMaxScrollY()));
+        body.setVerticalScrollEnabled(false);
+        return body;
     }
 
     private void checkReleases(boolean force) {

@@ -3,6 +3,11 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- What's new on the Updates screen's App tab shows the release notes formatted
+
 ## [1.1] - 2026-12-02
 
 ### Added
