@@ -55,6 +55,9 @@ final class GenerateDialog {
     private static final int CLOUD_THINKING_TOKENS = 4096;
     // Less room than this isn't worth sending.
     private static final int MIN_TOKENS = 200;
+    private static final int IDEA_TOKENS = 200;
+    // How many earlier ideas the model is told to steer clear of.
+    private static final int REMEMBERED_IDEAS = 12;
 
     private enum Stage {PROMPT, WRITING, REVIEW, UNREADABLE, FAILED}
 
@@ -69,6 +72,13 @@ final class GenerateDialog {
     private Length length = Length.MEDIUM;
     private boolean fitCompanion = true;
     private boolean opened;
+
+    // The suggestions under the description. They start as fixed ones and the model can be asked for others.
+    private List<String> ideas;
+    private final List<String> seenIdeas;
+    private ChatCompletion ideaRequest;
+    private int ideaNumber;
+    private ScrollContainer promptScroll;
 
     private ModalContainer modal;
     private Container panel;
@@ -105,6 +115,10 @@ final class GenerateDialog {
     GenerateDialog(Kind kind) {
         this.kind = kind;
         this.wanted = EnumSet.copyOf(Part.of(kind));
+        this.ideas = kind == Kind.USER
+                ? List.of("A broke treasure hunter", "A medic who talks too much", "A runaway noble")
+                : List.of("A retired dragon who runs an inn", "A ship's computer that misses its crew", "A rival from art school");
+        this.seenIdeas = new ArrayList<>(ideas);
 
         promptField = Components.textArea(110);
         promptField.setPlaceholder(kind == Kind.USER
@@ -169,6 +183,7 @@ final class GenerateDialog {
         panel.setHeight(height);
         Components.clear(panel);
         cards = null;
+        promptScroll = null;
         // Escape only closes it while there's nothing to lose.
         modal.setDismissOnEscape(stage == Stage.PROMPT || stage == Stage.FAILED);
 
@@ -236,13 +251,31 @@ final class GenerateDialog {
         scroll.addElement(promptField);
         y += 110 + 10;
 
-        List<ButtonOverlay> ideas = new ArrayList<>();
-        for (String idea : ideas()) {
+        List<ButtonOverlay> suggestions = new ArrayList<>();
+        for (String idea : ideas) {
             ButtonOverlay button = chip(idea, false);
+            // A long one in a narrow window is cut short on the chip, picking it still gives all of it.
+            if (button.getWidth() > inner) {
+                button = chip(Components.fitText(idea, 12f, Palette.text(), inner - 28).getText(), false);
+            }
             button.onAction(() -> promptField.setText(idea));
-            ideas.add(button);
+            suggestions.add(button);
         }
-        y = flow(scroll, ideas, y, inner) + 8;
+        boolean thinkingUp = ideaRequest != null;
+        ButtonOverlay shuffle = chip(thinkingUp ? "Thinking of ideas... Stop" : "New ideas", false);
+        shuffle.setIcon(thinkingUp ? Feather.X : Feather.SHUFFLE);
+        shuffle.setWidth(shuffle.getWidth() + 22);
+        shuffle.getStyling().setBorderColor(Palette.accent());
+        shuffle.onAction(() -> {
+            if (ideaRequest != null) {
+                cancelIdeas();
+                redrawPrompt();
+            } else {
+                newIdeas();
+            }
+        });
+        suggestions.add(shuffle);
+        y = flow(scroll, suggestions, y, inner) + 8;
 
         if (form.companion() != null) {
             CheckBoxOverlay check = new CheckBoxOverlay(20, fitCompanion);
@@ -293,6 +326,7 @@ final class GenerateDialog {
         }
         scroll.setPosition(PADDING, top);
         panel.addElement(scroll);
+        promptScroll = scroll;
 
         if (problem != null) {
             // Wraps beside the buttons.
@@ -308,10 +342,60 @@ final class GenerateDialog {
         rightAligned(width, buttonsY, cancel, generate);
     }
 
-    private List<String> ideas() {
-        return kind == Kind.USER
-                ? List.of("A broke treasure hunter", "A medic who talks too much", "A runaway noble")
-                : List.of("A retired dragon who runs an inn", "A ship's computer that misses its crew", "A rival from art school");
+    private void newIdeas() {
+        ModelSettings settings = App.instance.getModelSettings();
+        var messages = ProfileWriter.ideaMessages(kind, fitCompanion ? form.companion() : null, seenIdeas);
+        int maxTokens = settings.usesCloud() ? IDEA_TOKENS + CLOUD_THINKING_TOKENS : IDEA_TOKENS;
+        String grammar = settings.usesCloud() ? null : ProfileWriter.ideaGrammar();
+        problem = null;
+        int number = ++ideaNumber;
+        ideaRequest = ChatCompletion.write(messages, maxTokens, grammar, new ChatCompletion.Listener() {
+            @Override
+            public void onProgress(String content, String reasoning) {
+                // They're short enough to wait for.
+            }
+
+            @Override
+            public void onComplete(String content, String reasoning, boolean cancelled) {
+                Scheduler.runLater(() -> {
+                    if (number == ideaNumber) showIdeas(ProfileWriter.ideas(content), null);
+                });
+            }
+
+            @Override
+            public void onError(String message) {
+                Scheduler.runLater(() -> {
+                    if (number == ideaNumber) showIdeas(List.of(), message);
+                });
+            }
+        });
+        redrawPrompt();
+    }
+
+    // The earlier ones stay if nothing usable came back.
+    private void showIdeas(List<String> fresh, String error) {
+        ideaRequest = null;
+        if (fresh.isEmpty()) {
+            problem = error != null ? error : "The model didn't come up with any ideas. Try again.";
+        } else {
+            ideas = fresh;
+            seenIdeas.addAll(fresh);
+            while (seenIdeas.size() > REMEMBERED_IDEAS) seenIdeas.removeFirst();
+        }
+        if (stage == Stage.PROMPT) redrawPrompt();
+    }
+
+    private void cancelIdeas() {
+        ideaNumber++;
+        if (ideaRequest != null) ideaRequest.cancel();
+        ideaRequest = null;
+    }
+
+    // Ideas arrive while they may be typing or scrolled down, neither of which should move.
+    private void redrawPrompt() {
+        double offset = promptScroll == null ? 0 : promptScroll.getScrollOffsetY();
+        render();
+        if (promptScroll != null) promptScroll.scrollTo(0, Math.min(offset, promptScroll.getMaxScrollY()));
     }
 
     private boolean inForm(Part part) {
@@ -588,6 +672,8 @@ final class GenerateDialog {
     }
 
     private void start(List<Part> parts, String change) {
+        // The model has something better to do now.
+        cancelIdeas();
         ModelSettings settings = App.instance.getModelSettings();
         // The model keeps to what's already in the form for anything it isn't writing, and to its own earlier reply.
         Map<Part, String> written = new EnumMap<>(Part.class);
@@ -748,6 +834,7 @@ final class GenerateDialog {
 
     // Closed by any route, so nothing keeps generating behind them.
     private void abandon() {
+        cancelIdeas();
         requestNumber++;
         if (request != null) request.cancel();
         request = null;

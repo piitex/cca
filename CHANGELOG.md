@@ -9,6 +9,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Generate with AI in the character and user creators: describe who you want and the model writes the name, persona,
   first message, scenario and lorebook. Keep, skip or rewrite each part, or ask for a change, before it goes into
   the form. Nothing is saved until you create or save as usual
+- New ideas in the Generate with AI window: the model suggests fresh descriptions to start from, each drawn from
+  different settings, or for a user, different ties to the character
 
 ### Changed
 - What's new on the Updates screen's App tab shows the release notes formatted

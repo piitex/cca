@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -225,6 +226,85 @@ public final class ProfileWriter {
                 .append("lore ::= entry (gap entry)*\n")
                 .toString();
     }
+
+    // Ideas to start a description from
+
+    public static final int IDEAS = 3;
+    private static final int MIN_IDEA = 8;
+    private static final int MAX_IDEA = 120;
+
+    // A model asked the same thing keeps giving the same answers, so each request draws different things to write about.
+    private static final List<String> THEMES = List.of("high fantasy", "dark fantasy", "space opera", "cyberpunk",
+            "a post-apocalypse", "a pirate voyage", "the old west", "a noir city", "a small-town mystery", "cosmic horror",
+            "a ghost story", "school or university life", "an ordinary workplace", "a slow romance", "a royal court",
+            "a heist", "steampunk", "ancient myth", "superheroes", "a survival expedition", "a cosy village",
+            "life at sea", "a war far from the front", "sports rivalry", "the music scene", "time travel");
+
+    // The same for a user written to go with a character, who has to belong in that character's world.
+    private static final List<String> TIES = List.of("an old friend", "a rival", "a stranger in trouble", "a hired hand",
+            "a relative", "someone who owes them money", "a new apprentice", "a former partner", "a suspicious official",
+            "a neighbour", "a stowaway", "an admirer", "a debt collector", "a witness to something", "a replacement");
+
+    /**
+     * Asks for a few one-line descriptions to pick from.
+     *
+     * @param companion null unless the ideas are for a user who has to fit a character
+     * @param seen      ideas already offered, so the new ones differ
+     */
+    public static JSONArray ideaMessages(Kind kind, Companion companion, List<String> seen) {
+        String what = kind == Kind.USER ? "role the person could play" : "character to chat with";
+        String system = "You suggest ideas for a roleplay chat app. Reply with " + IDEAS + " lines and nothing else, "
+                + "no introduction, numbering or quotes. Each line is one " + what + ": a single phrase of at most ten "
+                + "plain words that starts with A or An, saying who they are and one interesting thing about them. "
+                + "Give no names, and don't speak to the reader.";
+
+        StringBuilder request = new StringBuilder();
+        // A character with nothing written about them yet has no world to fit.
+        if (companion != null && !(companion.persona().isBlank() && companion.scenario().isBlank())) {
+            request.append("The roles are for a chat with this character, and each is someone else who belongs in their world.");
+            if (!companion.persona().isBlank()) request.append("\nTheir persona: ").append(companion.persona().strip());
+            if (!companion.scenario().isBlank()) request.append("\nThe scenario: ").append(companion.scenario().strip());
+            request.append("\n\nOne line for each of these, in this order: ").append(draw(TIES)).append('.');
+        } else {
+            request.append("One line for each of these settings, in this order: ").append(draw(THEMES)).append('.');
+        }
+        if (!seen.isEmpty()) request.append("\nMake them nothing like these: ").append(String.join("; ", seen)).append('.');
+
+        return new JSONArray()
+                .put(message("system", system))
+                .put(message("user", request.toString()));
+    }
+
+    private static String draw(List<String> from) {
+        List<String> shuffled = new ArrayList<>(from);
+        Collections.shuffle(shuffled);
+        return String.join(", ", shuffled.subList(0, IDEAS));
+    }
+
+    public static String ideaGrammar() {
+        return "root ::= idea" + " \"\\n\" idea".repeat(IDEAS - 1) + " \"\\n\"?\n"
+                + "idea ::= (\"A \" | \"An \") [^\\n]+\n";
+    }
+
+    private static final Pattern IDEA_BULLET = Pattern.compile("^(?:[-•]|\\*(?=\\s)|\\d+[.)])\\s*");
+    // "Space opera: A pilot who..."
+    private static final Pattern IDEA_LABEL = Pattern.compile("^[^:]{1,40}:\\s*(?=An? )");
+
+    // The usable lines of a reply to ideaMessages. Introductions, rambling lines and repeats are dropped.
+    public static List<String> ideas(String reply) {
+        List<String> ideas = new ArrayList<>();
+        for (String raw : reply.split("\n")) {
+            String line = IDEA_BULLET.matcher(raw.strip()).replaceFirst("").replace("**", "");
+            line = IDEA_LABEL.matcher(line).replaceFirst("");
+            line = line.replaceAll("^[\\s\"'*_]+|[\\s\"'*_.;,]+$", "");
+            if (line.length() < MIN_IDEA || line.length() > MAX_IDEA || line.endsWith(":") || line.startsWith("#")) continue;
+            if (ideas.stream().noneMatch(line::equalsIgnoreCase)) ideas.add(line);
+            if (ideas.size() == IDEAS) break;
+        }
+        return ideas;
+    }
+
+    // Reading a reply
 
     private static final String LABELS = "(name|persona|personality|first message|scenario|lorebook)";
     // "### Persona", "### Name: Aria"
