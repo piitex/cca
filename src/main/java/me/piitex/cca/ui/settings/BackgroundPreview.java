@@ -15,14 +15,15 @@ import me.piitex.engine.ui.containers.Container;
 import me.piitex.engine.ui.overlays.TextOverlay;
 import me.piitex.engine.ui.theme.Theme;
 
-// A small window shaped box running the real background with a bit of sidebar and a message card on top,
+// A small window shaped box running the real background with a bit of the top bar and a message card on top,
 // so it can be judged the way it'll actually look behind the panels. show() updates it in place.
 final class BackgroundPreview {
     // The column beside the options, every tab's preview is this wide and as tall as the tab.
     static final double WIDTH = ChatPreview.WIDTH;
 
     private static final double INSET = 10;
-    private static final double SIDEBAR_WIDTH = 96;
+    private static final double BAR_HEIGHT = 36;
+    private static final double TAB_WIDTH = 84;
 
     private final Container root;
     private final double width;
@@ -80,7 +81,7 @@ final class BackgroundPreview {
         root.getStyling().setHoverColor(fill);
     }
 
-    // A sidebar and a message card drawn over the background.
+    // The top bar and a message card drawn over the background.
     private void buildMock(double x, double y, double mockWidth, double mockHeight) {
         if (mock != null) root.removeElement(mock);
         Theme theme = Components.theme();
@@ -88,21 +89,20 @@ final class BackgroundPreview {
         mock.setPosition(x, y);
         root.addElement(mock);
 
-        double inner = mockHeight - 2 * INSET;
-        Container sidebar = surface(SIDEBAR_WIDTH, inner, Palette.panel(0.92f));
-        sidebar.setPosition(INSET, INSET);
-        mock.addElement(sidebar);
-        Container active = surface(SIDEBAR_WIDTH - 16, 26, Palette.tint());
-        active.setPosition(8, 10);
-        sidebar.addElement(active);
+        Container bar = surface(mockWidth - 2 * INSET, BAR_HEIGHT, Palette.panel(0.92f));
+        bar.setPosition(INSET, INSET);
+        mock.addElement(bar);
+        Container active = surface(TAB_WIDTH, 24, Palette.tint());
+        active.setPosition(6, (BAR_HEIGHT - 24) / 2.0);
+        bar.addElement(active);
         TextOverlay activeText = new TextOverlay("Characters", 12f, Palette.accent());
-        activeText.setPosition(10, (26 - activeText.getHeight()) / 2.0);
+        activeText.setPosition((TAB_WIDTH - activeText.getWidth()) / 2.0, (24 - activeText.getHeight()) / 2.0);
         active.addElement(activeText);
         TextOverlay idle = new TextOverlay("Models", 12f, Palette.muted());
-        idle.setPosition(18, 10 + 26 + 8 + (26 - idle.getHeight()) / 2.0);
-        sidebar.addElement(idle);
+        idle.setPosition(6 + TAB_WIDTH + 16, (BAR_HEIGHT - idle.getHeight()) / 2.0);
+        bar.addElement(idle);
 
-        double cardWidth = Math.min(210, Math.max(96, mockWidth - SIDEBAR_WIDTH - 3 * INSET));
+        double cardWidth = Math.min(210, Math.max(96, mockWidth - 2 * INSET));
         Container card = surface(cardWidth, 44, Palette.panel(0.92f));
         card.setPosition(mockWidth - INSET - cardWidth, mockHeight - INSET - 44);
         card.getStyling().setBorderThickness(1f);

@@ -43,10 +43,10 @@ final class CharactersTab {
 
     private void cards(SettingsForm f) {
         f.section("Cards");
-        f.row("Card width", "How wide a card is. The picture is square, so this sets the height too.", SettingsUi.intSpinner(draft.cardWidth, 140, 240, 2, this::edited));
+        f.row("Card width", "How wide a card is. Cards are portrait shaped, so this sets the height too.", SettingsUi.intSpinner(draft.cardWidth, 140, 240, 2, this::edited));
         f.row("Spacing", "The space between cards.", SettingsUi.intSpinner(draft.cardGap, 4, 48, 1, this::edited));
         f.row("Corner radius", "How rounded cards and the pictures on them are.", SettingsUi.intSpinner(draft.cardRadius, 0, 32, 1, this::edited));
-        f.row("Card buttons", "Edit, duplicate and delete under the name. The right click menu has them too.", SettingsUi.toggle(draft.cardButtons, this::edited));
+        f.row("Card buttons", "Chat, edit and more buttons on the card under the mouse. The right click menu has them too.", SettingsUi.toggle(draft.cardButtons, this::edited));
         f.row("Folder portraits", "Show the cards inside a folder on its card. Off shows a plain folder icon.", SettingsUi.toggle(draft.folderPortraits, this::edited));
         f.endCard();
     }

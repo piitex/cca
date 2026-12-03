@@ -19,17 +19,12 @@ import me.piitex.engine.ui.CursorMode;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.color.Color;
 import me.piitex.engine.ui.containers.Container;
-import me.piitex.engine.ui.containers.SplitContainer;
 import me.piitex.engine.ui.icons.Feather;
 import me.piitex.engine.ui.image.IconAsset;
-import me.piitex.engine.ui.layout.HorizontalLayout;
-import me.piitex.engine.ui.layout.Layout;
 import me.piitex.engine.ui.layout.StackLayout;
-import me.piitex.engine.ui.layout.VerticalLayout;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
 import me.piitex.engine.ui.overlays.IconOverlay;
 import me.piitex.engine.ui.overlays.SeparatorOverlay;
-import me.piitex.engine.ui.overlays.TextFlowOverlay;
 import me.piitex.engine.ui.overlays.TextOverlay;
 import me.piitex.engine.ui.theme.Theme;
 import me.piitex.engine.ui.theme.ThemeManager;
@@ -37,48 +32,56 @@ import me.piitex.engine.ui.theme.ThemeManager;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// The main window: the sidebar on the left and whatever section is open on the right.
-// The sidebar can be dragged smaller to give the chat more room.
+// The main window: the tabs along the top and whatever section is open under them.
 public class MainMenu {
     private final Window window = App.window;
     private final AppConfig appConfig = App.instance.getAppConfig();
     private final Theme theme = ThemeManager.getCurrent();
 
-    private static final double INITIAL_SIDEBAR_WIDTH = 240;
-    private static final float MIN_PANE_SIZE = 20f;
-    private static final float MAX_SIDEBAR_WIDTH = 420f;
+    private static final double TOP_BAR_HEIGHT = 56;
+    private static final double TOP_BAR_INSET = 20;
+    private static final double TAB_HEIGHT = 36;
+    private static final double TAB_PADDING = 14;
+    private static final double TAB_ICON = 16;
+    private static final double TAB_GAP = 4;
+    private static final float TAB_RADIUS = 8f;
     private static final double PADDING = 28;
-    private static final double CREATE_BUTTON_WIDTH = 480;
-    private static final double CREATE_BUTTON_HEIGHT = 84;
 
-    private enum Section {CHARACTERS, USERS, CREATE, MODELS, UPDATES, SETTINGS}
+    private enum Section {CHARACTERS, USERS, MODELS, UPDATES, SETTINGS}
 
     private record NavItem(Section section, IconAsset icon, String label) {
     }
 
-    private record NavRow(HorizontalLayout row, IconOverlay icon, TextOverlay label) {
-
+    // The label is null on the tabs that are only an icon.
+    private record NavTab(Container tab, IconOverlay icon, TextOverlay label) {
     }
 
+    // From the left, with their names.
     private static final NavItem[] NAV_ITEMS = {
             new NavItem(Section.CHARACTERS, Feather.USERS, "Characters"),
             new NavItem(Section.USERS, Feather.USER, "Users"),
-            new NavItem(Section.CREATE, Feather.USER_PLUS, "Create"),
             new NavItem(Section.MODELS, Feather.CPU, "Models"),
-            new NavItem(Section.UPDATES, Feather.REFRESH_CW, "Updates"),
-            new NavItem(Section.SETTINGS, Feather.SETTINGS, "Settings"),
     };
 
-    private final Map<Section, NavRow> navRows = new LinkedHashMap<>();
+    // At the far right, just their icons. Listed from the edge inwards.
+    private static final NavItem[] NAV_ICONS = {
+            new NavItem(Section.SETTINGS, Feather.SETTINGS, "Settings"),
+            new NavItem(Section.UPDATES, Feather.REFRESH_CW, "Updates"),
+    };
+
+    private final Map<Section, NavTab> navTabs = new LinkedHashMap<>();
     private final CharacterHub hub = new CharacterHub(this);
     private final UserHub userHub = new UserHub(this);
     private Section activeSection = Section.CHARACTERS;
 
-    // The chat, a creator, models or settings. Null shows the section's own page (the hub, the create picker).
+    // The chat, a creator, models or settings. Null shows the section's own page (the hub).
     private ContentMenu openMenu;
+    // The chat waiting behind a character editor that was opened from it. It isn't closed, so saving or going back
+    // returns to it as it was left.
+    private ChatMenu chatBehind;
 
-    private SplitContainer main;
-    private Container sidebar;
+    private Container root;
+    private Container topBar;
     private Container content;
 
     private int windowWidth;
@@ -101,124 +104,139 @@ public class MainMenu {
         window.setSize(windowWidth, windowHeight);
         if (resized) window.center();
 
-        main = new SplitContainer(SplitContainer.Orientation.HORIZONTAL, windowWidth, windowHeight);
-        main.setDividerPosition(INITIAL_SIDEBAR_WIDTH / windowWidth);
-        main.setMinPaneSize(MIN_PANE_SIZE);
-        main.setMaxPaneSize(MAX_SIDEBAR_WIDTH); // Only caps the sidebar, chat can grow as much as it wants.
-        window.addContainer(main);
+        root = Components.transparent(windowWidth, windowHeight);
+        window.addContainer(root);
 
-        sidebar = new Container(0, 0, 0, 0);
-        sidebar.useTheme();
-        styleSidebar();
-        main.setFirst(sidebar);
+        topBar = new Container(windowWidth, TOP_BAR_HEIGHT);
+        styleTopBar();
+        root.addElement(topBar);
 
-        content = new Container(0, 0, 0, 0);
-        main.setSecond(content);
+        content = Components.transparent(windowWidth, Math.max(0, windowHeight - TOP_BAR_HEIGHT));
+        content.setPosition(0, TOP_BAR_HEIGHT);
+        root.addElement(content);
 
-        renderSidebar();
+        renderTopBar();
         renderContent();
 
-        // The split container resizes the panes on its own but everything in them is positioned by hand.
-        main.onDividerMoved(_ -> {
-            renderSidebar();
-            renderContent();
-        });
         window.onResize(this::onWindowResize);
         window.onClose(() -> {
             appConfig.setWidth(windowWidth);
             appConfig.setHeight(windowHeight);
         });
 
-        main.fadeIn(0.5f);
+        root.fadeIn(0.5f);
     }
 
-    // Slightly see through so the background shows a little, otherwise the sidebar looks dead next to the content.
-    private void styleSidebar() {
-        Components.fill(sidebar, Palette.panel(0.92f));
+    // Slightly see through so the background shows a little, otherwise the bar looks dead next to the content.
+    private void styleTopBar() {
+        Components.fill(topBar, Palette.panel(0.92f));
+        topBar.getStyling().setBorderThickness(0f);
+        topBar.getStyling().setCornerRadius(0f);
     }
 
     // Repaints everything after a theme change. Nothing is recreated so an open chat or half filled creator keeps its state.
     public void refreshTheme() {
-        styleSidebar();
-        renderSidebar();
+        styleTopBar();
+        renderTopBar();
         renderContent();
     }
 
+    // Everything is positioned by hand so a new window size has to be handed down.
     private void onWindowResize(int width, int height) {
         windowWidth = width;
         windowHeight = height;
 
-        main.setWidth(width);
-        main.setHeight(height);
-        main.relayout(); // Works out the new pane sizes before redrawing what's in them.
+        root.setWidth(width);
+        root.setHeight(height);
+        topBar.setWidth(width);
+        content.setWidth(width);
+        content.setHeight(Math.max(0, height - TOP_BAR_HEIGHT));
 
-        renderSidebar();
+        renderTopBar();
         renderContent();
     }
 
-    private void renderSidebar() {
-        Components.clear(sidebar);
-        navRows.clear();
+    private void renderTopBar() {
+        Components.clear(topBar);
+        navTabs.clear();
 
-        double width = sidebar.getWidth();
-        double inset = 20;
-        double cursorY = 24;
-        double badgeSize = 36;
+        double width = topBar.getWidth();
+        double badgeSize = 30;
+        double tabY = (TOP_BAR_HEIGHT - TAB_HEIGHT) / 2.0;
 
-        StackLayout badge = Components.gradientBadge(badgeSize, Feather.MESSAGE_CIRCLE, 18);
-        badge.setPosition(inset, cursorY);
-        sidebar.addElement(badge);
+        StackLayout badge = Components.gradientBadge(badgeSize, Feather.MESSAGE_CIRCLE, 15);
+        badge.setPosition(TOP_BAR_INSET, (TOP_BAR_HEIGHT - badgeSize) / 2.0);
+        topBar.addElement(badge);
 
-        TextOverlay wordmark = new TextOverlay("CCA", 18f, Palette.text());
-        wordmark.setPosition(inset + badgeSize + 10, cursorY + (badgeSize - wordmark.getHeight()) / 2.0);
-        sidebar.addElement(wordmark);
-        cursorY += badgeSize + 20;
+        TextOverlay wordmark = new TextOverlay("CCA", 16f, Palette.text());
+        wordmark.setPosition(TOP_BAR_INSET + badgeSize + 9, (TOP_BAR_HEIGHT - wordmark.getHeight()) / 2.0);
+        topBar.addElement(wordmark);
 
-        SeparatorOverlay divider = new SeparatorOverlay(Math.max(0, width - 2 * inset));
-        divider.setLineColor(Palette.border());
-        divider.setPosition(inset, cursorY);
-        sidebar.addElement(divider);
-        cursorY += divider.getHeight() + 16;
-
+        double x = TOP_BAR_INSET + badgeSize + 9 + wordmark.getWidth() + 24;
         for (NavItem item : NAV_ITEMS) {
-            NavRow navRow = buildNavRow(item, inset, cursorY, Math.max(0, width - 2 * inset));
-            sidebar.addElement(navRow.row());
-            navRows.put(item.section(), navRow);
-            cursorY += navRow.row().getHeight() + 6;
+            NavTab tab = buildNavTab(item, true);
+            tab.tab().setPosition(x, tabY);
+            topBar.addElement(tab.tab());
+            navTabs.put(item.section(), tab);
+            x += tab.tab().getWidth() + TAB_GAP;
         }
+
+        double right = width - TOP_BAR_INSET;
+        for (NavItem item : NAV_ICONS) {
+            NavTab tab = buildNavTab(item, false);
+            right -= tab.tab().getWidth();
+            tab.tab().setPosition(right, tabY);
+            topBar.addElement(tab.tab());
+            navTabs.put(item.section(), tab);
+            right -= TAB_GAP;
+        }
+
+        SeparatorOverlay line = new SeparatorOverlay(width);
+        line.setLineColor(Palette.border());
+        line.setPosition(0, TOP_BAR_HEIGHT - line.getHeight());
+        topBar.addElement(line);
 
         highlightActiveNav();
     }
 
-    private NavRow buildNavRow(NavItem item, double x, double y, double width) {
-        HorizontalLayout row = new HorizontalLayout(x, y, width, 40);
-        row.setAlignment(Layout.Alignment.CENTER_LEFT);
-        row.setPadding(10f);
-        row.setSpacing(10f);
-        row.useTheme(); // For the corner radius, the colors are set in highlightActiveNav.
-        row.getStyling().setBackgroundColor(Color.TRANSPARENT);
-        row.getStyling().setHoverColor(Palette.buttonHover());
-        row.setCursorMode(CursorMode.POINTER);
+    // Positioned by hand so the width follows the name.
+    private NavTab buildNavTab(NavItem item, boolean named) {
+        TextOverlay label = named ? new TextOverlay(item.label(), 13f, Palette.muted()) : null;
+        double width = named ? TAB_PADDING + TAB_ICON + 8 + label.getWidth() + TAB_PADDING : TAB_HEIGHT;
 
-        IconOverlay icon = new IconOverlay(item.icon(), 18, 18);
-        icon.setTint(Palette.mutedColor());
-        row.addElement(icon);
+        Container tab = new Container(width, TAB_HEIGHT);
+        tab.getStyling().setBorderThickness(0f);
+        tab.getStyling().setCornerRadius(TAB_RADIUS);
+        // The colors are set in highlightActiveNav.
+        tab.getStyling().setBackgroundColor(Color.TRANSPARENT);
+        tab.setCursorMode(CursorMode.POINTER);
+        tab.onMouseClick(event -> showSection(item.section()));
 
-        TextOverlay label = new TextOverlay(item.label(), 14f, Palette.muted());
-        row.addElement(label);
+        IconOverlay icon = new IconOverlay(item.icon(), TAB_ICON, TAB_ICON);
+        icon.setPosition(named ? TAB_PADDING : (width - TAB_ICON) / 2.0, (TAB_HEIGHT - TAB_ICON) / 2.0);
+        icon.setCursorMode(CursorMode.POINTER);
+        icon.onMouseClick(event -> showSection(item.section()));
+        tab.addElement(icon);
 
-        row.onMouseClick(event -> showSection(item.section()));
-        return new NavRow(row, icon, label);
+        if (named) {
+            label.setPosition(TAB_PADDING + TAB_ICON + 8, (TAB_HEIGHT - label.getHeight()) / 2.0);
+            label.setCursorMode(CursorMode.POINTER);
+            label.onMouseClick(event -> showSection(item.section()));
+            tab.addElement(label);
+        } else {
+            tab.setTooltip(item.label());
+        }
+        return new NavTab(tab, icon, label);
     }
 
     private void highlightActiveNav() {
-        for (Map.Entry<Section, NavRow> entry : navRows.entrySet()) {
+        for (Map.Entry<Section, NavTab> entry : navTabs.entrySet()) {
             boolean active = entry.getKey() == activeSection;
-            NavRow navRow = entry.getValue();
-            navRow.row().getStyling().setBackgroundColor(active ? Palette.tint() : Color.TRANSPARENT);
-            navRow.row().getStyling().setHoverColor(active ? Palette.tintStrong() : Palette.buttonHover());
-            navRow.icon().setTint(active ? Palette.accentColor() : Palette.mutedColor());
-            navRow.label().setTextColor(active ? Palette.accent() : Palette.muted());
+            NavTab tab = entry.getValue();
+            tab.tab().getStyling().setBackgroundColor(active ? Palette.tint() : Color.TRANSPARENT);
+            tab.tab().getStyling().setHoverColor(active ? Palette.tintStrong() : Palette.buttonHover());
+            tab.icon().setTint(active ? Palette.accentColor() : Palette.mutedColor());
+            if (tab.label() != null) tab.label().setTextColor(active ? Palette.accent() : Palette.muted());
         }
     }
 
@@ -246,11 +264,34 @@ public class MainMenu {
     private void dropMenu() {
         if (openMenu != null) openMenu.close();
         openMenu = null;
+        if (chatBehind != null) chatBehind.close();
+        chatBehind = null;
     }
 
-    // Back out of the chat or creator to the section's own page.
+    // Back out of the chat or creator to the section's own page. An editor opened from a chat goes back to the chat.
     public void closeMenu() {
+        if (chatBehind != null) {
+            returnToChat();
+            return;
+        }
         dropMenu();
+        renderContent();
+    }
+
+    // The character editor on top of the open chat. The character can be any member of a group chat.
+    public void editCharacterFromChat(Character character) {
+        if (!(openMenu instanceof ChatMenu chat)) return;
+        chat.suspend();
+        chatBehind = chat;
+        openMenu = new CharacterCreatorMenu(this, character);
+        renderContent();
+    }
+
+    private void returnToChat() {
+        openMenu.close();
+        openMenu = chatBehind;
+        chatBehind = null;
+        ((ChatMenu) openMenu).resume();
         renderContent();
     }
 
@@ -268,7 +309,6 @@ public class MainMenu {
         String title = openMenu != null ? openMenu.getTitle() : switch (activeSection) {
             case CHARACTERS -> "Characters";
             case USERS -> "Users";
-            case CREATE -> "Create";
             case MODELS -> "Models";
             case UPDATES -> "Updates";
             case SETTINGS -> "Settings";
@@ -279,39 +319,57 @@ public class MainMenu {
         content.addElement(titleText);
         double headerBottom = headerY + titleText.getHeight();
 
-        double buttonY = headerY - 4;
-        if (openMenu instanceof ChatMenu || openMenu instanceof CreatorMenu) {
-            ButtonOverlay back = Components.textButton("< Back", 90, 36);
-            back.setPosition(contentWidth - PADDING - 90, buttonY);
-            back.onAction(this::closeMenu);
-            content.addElement(back);
-            headerBottom = Math.max(headerBottom, buttonY + 36);
-        } else if (activeSection == Section.CHARACTERS) {
-            headerBottom = Math.max(headerBottom, hub.addHeaderButtons(content, contentWidth - PADDING, buttonY));
-        } else if (activeSection == Section.USERS) {
-            headerBottom = Math.max(headerBottom, userHub.addHeaderButtons(content, contentWidth - PADDING, buttonY));
+        // The hubs have a count by the title and their toolbar beside it, with no line under them.
+        ItemHub<?> shownHub = openMenu != null ? null : switch (activeSection) {
+            case CHARACTERS -> hub;
+            case USERS -> userHub;
+            default -> null;
+        };
+
+        double bodyY;
+        if (shownHub != null) {
+            TextOverlay count = new TextOverlay(String.valueOf(shownHub.count()), 14f, Palette.muted());
+            double countX = PADDING + titleText.getWidth() + 10;
+            count.setPosition(countX, headerY + (titleText.getHeight() - count.getHeight()) / 2.0 + 2);
+            content.addElement(count);
+
+            double toolbarY = headerY + (titleText.getHeight() - Components.TOOLBAR_HEIGHT) / 2.0;
+            double toolbarBottom = shownHub.addToolbar(content, countX + count.getWidth(), contentWidth - PADDING, toolbarY);
+            bodyY = Math.max(headerBottom, toolbarBottom) + 20;
+        } else {
+            double buttonY = headerY - 4;
+            if (openMenu instanceof ChatMenu || openMenu instanceof CreatorMenu) {
+                ButtonOverlay back = Components.textButton("< Back", 90, 36);
+                back.setPosition(contentWidth - PADDING - 90, buttonY);
+                back.onAction(this::closeMenu);
+                content.addElement(back);
+                headerBottom = Math.max(headerBottom, buttonY + 36);
+                if (openMenu instanceof ChatMenu chat) {
+                    ButtonOverlay edit = Components.secondaryButton("Edit Character", 13f, 130, 36);
+                    edit.setPosition(contentWidth - PADDING - 90 - 10 - 130, buttonY);
+                    edit.onAction(() -> editCharacterFromChat(chat.getCharacter()));
+                    content.addElement(edit);
+                }
+            }
+
+            double dividerY = headerBottom + 20;
+            SeparatorOverlay divider = new SeparatorOverlay(Math.max(0, contentWidth - 2 * PADDING));
+            divider.setLineColor(Palette.border());
+            divider.setPosition(PADDING, dividerY);
+            content.addElement(divider);
+            bodyY = dividerY + divider.getHeight() + 20;
         }
 
-        double dividerY = headerBottom + 20;
-        SeparatorOverlay divider = new SeparatorOverlay(Math.max(0, contentWidth - 2 * PADDING));
-        divider.setLineColor(Palette.border());
-        divider.setPosition(PADDING, dividerY);
-        content.addElement(divider);
-
-        double bodyY = dividerY + divider.getHeight() + 20;
         double bodyWidth = Math.max(0, contentWidth - 2 * PADDING);
         double bodyHeight = Math.max(0, content.getHeight() - bodyY - PADDING);
 
         Element body;
         if (openMenu != null) {
             body = openMenu.render(bodyWidth, bodyHeight);
+        } else if (shownHub != null) {
+            body = shownHub.build(bodyWidth, bodyHeight);
         } else {
-            body = switch (activeSection) {
-                case CHARACTERS -> hub.build(bodyWidth, bodyHeight);
-                case USERS -> userHub.build(bodyWidth, bodyHeight);
-                case CREATE -> buildCreateSelection(bodyWidth, bodyHeight);
-                default -> Components.emptyState(bodyWidth, bodyHeight, Feather.SLIDERS, title + " isn't built yet", "Check back in a future update.");
-            };
+            body = Components.emptyState(bodyWidth, bodyHeight, Feather.SLIDERS, title + " isn't built yet", "Check back in a future update.");
         }
         body.setPosition(PADDING, bodyY);
         content.addElement(body);
@@ -331,7 +389,7 @@ public class MainMenu {
     }
 
     void editCharacter(Character character) {
-        open(Section.CREATE, new CharacterCreatorMenu(this, character));
+        open(Section.CHARACTERS, new CharacterCreatorMenu(this, character));
     }
 
     void duplicateCharacter(Character original) {
@@ -348,10 +406,10 @@ public class MainMenu {
 
     // The edited character is the same object the hub already has, so just go back.
     public void onCharacterEdited(Character character) {
-        backToCharacters();
+        if (chatBehind != null) returnToChat();
+        else backToCharacters();
     }
 
-    // The editor is opened from the Characters page or from the Create page, either way this ends up on the Characters page.
     // showSection does nothing when already on that page, so it has to be redrawn here.
     private void backToCharacters() {
         dropMenu();
@@ -383,59 +441,9 @@ public class MainMenu {
         backToUsers();
     }
 
-    // The editor is opened from the Users page or from the Create page, either way this ends up on the Users page.
     private void backToUsers() {
         dropMenu();
         if (activeSection == Section.USERS) renderContent();
         else showSection(Section.USERS);
-    }
-
-    // Only ever two options, so they're stacked in the middle instead of laid out like a grid.
-    private Element buildCreateSelection(double width, double height) {
-        VerticalLayout column = new VerticalLayout(width, height);
-        column.setSpacing(16f);
-        column.setAlignment(Layout.Alignment.CENTER);
-        Components.clearStyle(column);
-
-        double rowWidth = Math.min(CREATE_BUTTON_WIDTH, width);
-        column.addElement(buildCreateOption(rowWidth, "Character", "The AI side of a chat: persona, first message, scenario.",
-                Feather.USERS, () -> open(Section.CREATE, new CharacterCreatorMenu(this))));
-        column.addElement(buildCreateOption(rowWidth, "User", "A reusable persona for the human side of a chat.",
-                Feather.USER, () -> open(Section.CREATE, new UserCreatorMenu(this))));
-        return column;
-    }
-
-    // Positioned by hand so the chevron sits at the right edge instead of right after the text.
-    private Container buildCreateOption(double width, String title, String description, IconAsset icon, Runnable onSelect) {
-        Container row = new Container(width, CREATE_BUTTON_HEIGHT);
-        row.useTheme();
-        row.getStyling().setCornerRadius(16f);
-        row.getStyling().setHoverColor(Palette.rowHover());
-        row.setCursorMode(CursorMode.POINTER);
-        row.onMouseClick(event -> onSelect.run());
-
-        double padding = 18, badgeSize = 46, chevronSize = 18, spacing = 16;
-
-        StackLayout badge = Components.gradientBadge(badgeSize, icon, 20);
-        badge.setPosition(padding, (CREATE_BUTTON_HEIGHT - badgeSize) / 2.0);
-        row.addElement(badge);
-
-        double textX = padding + badgeSize + spacing;
-        double textWidth = Math.max(0, width - textX - spacing - chevronSize - padding);
-
-        TextOverlay titleText = new TextOverlay(title, 16f, Palette.text());
-        titleText.setPosition(textX, CREATE_BUTTON_HEIGHT / 2.0 - titleText.getHeight() - 2);
-        row.addElement(titleText);
-
-        TextFlowOverlay descriptionText = new TextFlowOverlay(description, textWidth, 12f, Palette.muted());
-        descriptionText.setPosition(textX, CREATE_BUTTON_HEIGHT / 2.0 + 2);
-        row.addElement(descriptionText);
-
-        IconOverlay chevron = new IconOverlay(Feather.CHEVRON_RIGHT, chevronSize, chevronSize);
-        chevron.setTint(Palette.mutedColor());
-        chevron.setPosition(width - padding - chevronSize, (CREATE_BUTTON_HEIGHT - chevronSize) / 2.0);
-        row.addElement(chevron);
-
-        return row;
     }
 }

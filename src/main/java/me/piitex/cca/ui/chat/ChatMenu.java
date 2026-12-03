@@ -58,7 +58,7 @@ public class ChatMenu implements ContentMenu {
     private final MainMenu owner;
     private final Character character;
     // Null when the character has no user set.
-    private final Speaker userSpeaker;
+    private Speaker userSpeaker;
     private Chat chat;
 
     // Read once per chat, so changing the style applies next time a chat is opened.
@@ -124,6 +124,8 @@ public class ChatMenu implements ContentMenu {
     private ChatMessage continuingMessage;
     private String continuingText = "";
     private boolean closed;
+    // Behind the character editor, see MainMenu.editCharacterFromChat. A reply keeps generating but nothing is drawn.
+    private boolean suspended;
 
     // Progress comes in on the request thread for every token. Only the latest text matters so it's parked
     // here and at most one update is queued for the render thread.
@@ -161,6 +163,29 @@ public class ChatMenu implements ContentMenu {
         closed = true;
         endEdit();
         if (generation != null) generation.cancel();
+    }
+
+    public Character getCharacter() {
+        return character;
+    }
+
+    // The character editor is about to cover the chat. The draft, an open message edit and a reply stay as they are.
+    public void suspend() {
+        suspended = true;
+        if (App.window.getFocusedElement() == input || (editBody != null && App.window.getFocusedElement() == editBody)) {
+            App.window.requestFocus(null);
+        }
+    }
+
+    // Back from the editor, which may have changed the character or its user.
+    public void resume() {
+        suspended = false;
+        userSpeaker = Speaker.userOf(character);
+        allowNames();
+    }
+
+    private boolean isOnScreen() {
+        return !closed && !suspended;
     }
 
     @Override
@@ -303,7 +328,7 @@ public class ChatMenu implements ContentMenu {
     // Shortcuts only reach the message box while it has focus, and clicking a button or closing a dialog takes that away.
     private void focusComposer() {
         boolean free = App.window.getFocusedElement() == null && App.window.getModal() == null && App.window.getPopup() == null;
-        if (free && !closed && editBody == null) App.window.requestFocus(input);
+        if (free && isOnScreen() && editBody == null) App.window.requestFocus(input);
     }
 
     private static String modelStatus() {
@@ -612,7 +637,7 @@ public class ChatMenu implements ContentMenu {
 
     // A newer prepare (another chat, a resize) bumps the token and this one stops.
     private void continuePreparing(int token, double rowWidth) {
-        if (token != loadToken || closed || loadMessages == null) return;
+        if (token != loadToken || !isOnScreen() || loadMessages == null) return;
         if (prepareSlice(rowWidth, SLICE_NANOS)) {
             owner.renderContent();
             return;
@@ -715,7 +740,8 @@ public class ChatMenu implements ContentMenu {
                 () -> confirmDeleteMessage(index, message),
                 variants,
                 editing,
-                newest);
+                newest,
+                message.getSender() == Role.ASSISTANT ? () -> owner.editCharacterFromChat(authorOf(message)) : null);
     }
 
     // The keyboard shortcuts, always on the newest message like the buttons that have them. Nothing changes a message while
@@ -834,7 +860,7 @@ public class ChatMenu implements ContentMenu {
             body.fit(body.getWidth());
             if (body.getHeight() != before) {
                 Scheduler.runLater(() -> {
-                    if (editBody == body && !closed) owner.renderContent();
+                    if (editBody == body && isOnScreen()) owner.renderContent();
                 });
             }
         });
@@ -1011,7 +1037,7 @@ public class ChatMenu implements ContentMenu {
         Character speaker = generatingSpeaker;
         pendingReply.setContent(continuingMessage != null ? continued(speaker, latestContent) : named(speaker, generatingChat, latestContent));
         pendingReply.setReasoning(latestReasoning);
-        if (!closed) refreshPendingRow();
+        if (isOnScreen()) refreshPendingRow();
     }
 
     // Swaps just the pending row and keeps the list at the bottom if it was already there.
@@ -1096,7 +1122,7 @@ public class ChatMenu implements ContentMenu {
                 pickedSpeaker = null;
             }
         }
-        if (!closed) owner.renderContent();
+        if (isOnScreen()) owner.renderContent();
     }
 
     // The text area also runs the chat's shortcuts, see ChatShortcuts. It sends on Enter and adds a new line on Shift+Enter.

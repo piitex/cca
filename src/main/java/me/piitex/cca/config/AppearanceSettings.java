@@ -91,12 +91,21 @@ public final class AppearanceSettings extends Settings {
     public final Setting<Boolean> avatarShow = bool("chat.avatar.show", true);
     public final Setting<Boolean> avatarShowUser = bool("chat.avatar.showUser", true);
     public final Setting<String> avatarShape = str("chat.avatar.shape", "circle");
+    // Percent of the short side, only for the rounded square.
+    public final Setting<Integer> avatarRoundness = num("chat.avatar.roundness", 15);
+    // 0 is no border. The color is only used when the mode is custom, see ui.chat.AvatarBorderColor.
+    public final Setting<Integer> avatarBorderWidth = num("chat.avatar.borderWidth", 0);
+    public final Setting<Integer> avatarBorderGap = num("chat.avatar.borderGap", 0);
+    public final Setting<String> avatarBorderColorMode = str("chat.avatar.borderColorMode", "accent");
+    public final Setting<String> avatarBorderColor = str("chat.avatar.borderColor", "#FFFFFFFF");
     // Only the layout half is used, the picture is the character's own.
     public final ImageOptions avatarImage = image("chat.avatar.image");
     public final Setting<Integer> avatarWidth = num("chat.avatar.width", 34);
     public final Setting<Integer> avatarHeight = num("chat.avatar.height", 34);
     public final Setting<Integer> portraitWidth = num("chat.avatar.portraitWidth", 132);
     public final Setting<Integer> portraitHeight = num("chat.avatar.portraitHeight", 132);
+    // The user's badge in the roleplay style.
+    public final Setting<Integer> avatarUserSize = num("chat.avatar.userSize", 44);
 
     // The character hub, see ui.CharacterCards and ui.ItemHub.
     public final Setting<Integer> cardWidth = num("characters.card.width", 190);

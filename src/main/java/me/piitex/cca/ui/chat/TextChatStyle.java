@@ -60,7 +60,8 @@ final class TextChatStyle implements ChatStyle {
         Container row = Components.transparent(width, rowHeight);
 
         if (hasAvatar) {
-            Element avatar = fromUser ? ChatAvatars.user(user, avatarWidth, avatarHeight, avatars.shape(), avatars.image()) : ChatAvatars.character(speaker, avatarWidth, avatarHeight, avatars.shape(), avatars.image());
+            Element avatar = fromUser ? ChatAvatars.user(user, avatarWidth, avatarHeight, avatars)
+                    : ChatAvatars.character(speaker, avatarWidth, avatarHeight, avatars, actions.editCharacter());
             avatar.setPosition(fromUser ? width - avatarWidth : 0, 0);
             row.addElement(avatar);
         }

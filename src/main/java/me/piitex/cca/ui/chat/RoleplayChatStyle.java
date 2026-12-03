@@ -31,7 +31,6 @@ final class RoleplayChatStyle implements ChatStyle {
     private final Theme theme = Components.theme();
 
     private static final double CARD_PADDING = 22;
-    private static final double USER_AVATAR_SIZE = 44;
     private static final double HEADER_GAP = 18;
     private static final double SECTION_GAP = 16;
     private static final float NAME_FONT = 22f;
@@ -64,8 +63,8 @@ final class RoleplayChatStyle implements ChatStyle {
         double innerWidth = Math.max(0, width - 2 * CARD_PADDING);
 
         Element picture = !avatars.shownFor(fromUser) ? null
-                : fromUser ? ChatAvatars.user(user, USER_AVATAR_SIZE, USER_AVATAR_SIZE, avatars.shape(), avatars.image())
-                : ChatAvatars.character(speaker, avatars.portraitWidth(), avatars.portraitHeight(), avatars.shape(), avatars.image());
+                : fromUser ? ChatAvatars.user(user, avatars.userSize(), avatars.userSize(), avatars)
+                : ChatAvatars.character(speaker, avatars.portraitWidth(), avatars.portraitHeight(), avatars, actions.editCharacter());
 
         String name = fromUser ? ChatAvatars.userName(user) : speaker.name();
         TextOverlay nameText = new TextOverlay(name.isBlank() ? "Unnamed" : name, NAME_FONT, Palette.text());

@@ -19,12 +19,15 @@ import me.piitex.engine.ui.layout.VerticalLayout;
 import me.piitex.engine.ui.menu.MenuItem;
 import me.piitex.engine.ui.menu.PopupMenu;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
+import me.piitex.engine.ui.overlays.TextFieldOverlay;
 import me.piitex.engine.ui.overlays.TextOverlay;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -50,6 +53,11 @@ public abstract class ItemHub<T extends HubItem> {
     // Where the user dragged the popout to, kept while it's rebuilt. Null centers it.
     private double[] popoutAt;
     private ReorderableGrid topGrid;
+    // The part under the toolbar, redrawn on its own while searching so the search box keeps the keyboard.
+    private Container body;
+    // Kept between redraws along with what's typed in it. Made on first use.
+    private TextFieldOverlay search;
+    private String query = "";
     // Where each folder's card is on the hub, the popout shrinks back into it.
     private final Map<Folder, Container> folderCards = new HashMap<>();
 
@@ -63,6 +71,11 @@ public abstract class ItemHub<T extends HubItem> {
 
     // Clicking a card.
     protected abstract void open(T item);
+
+    // True when opening a card starts a chat, otherwise it's the same as editing it.
+    protected boolean opensChat() {
+        return false;
+    }
 
     protected abstract void edit(T item);
 
@@ -88,54 +101,122 @@ public abstract class ItemHub<T extends HubItem> {
 
     public void add(T item) {
         layout.add(item);
+        clearSearch(); // It might not match and would seem to be missing.
     }
 
     public void addBeside(T original, T item) {
         layout.addBeside(original, item);
+        clearSearch();
     }
 
-    // New (Character or User), New Folder and Sort A-Z from right to left. Returns the bottom of the buttons.
-    double addHeaderButtons(Container content, double right, double y) {
-        double buttonWidth = 172, buttonHeight = 42;
-        ButtonOverlay newItem = Components.accentButton("+ New " + noun(), 14f, buttonWidth, buttonHeight);
-        newItem.setPosition(right - buttonWidth, y);
+    // How many there are, in folders or not.
+    int count() {
+        int count = 0;
+        for (Entry<T> entry : layout.topLevel()) {
+            count += entry.isFolder() ? layout.members(entry.folder()).size() : 1;
+        }
+        return count;
+    }
+
+    // The toolbar between left and right: search, sort, new folder and new (Character or User). Returns its bottom.
+    double addToolbar(Container content, double left, double right, double y) {
+        double height = Components.TOOLBAR_HEIGHT, gap = 8, newWidth = 160;
+        ButtonOverlay newItem = Components.accentButton("+ New " + noun(), 13f, newWidth, height);
+        newItem.getStyling().setCornerRadius(Components.TOOLBAR_RADIUS);
+        newItem.setPosition(right - newWidth, y);
         newItem.onAction(this::create);
         content.addElement(newItem);
-        right -= buttonWidth + 12;
+        right -= newWidth + gap;
 
-        right = addTextButton(content, "New Folder", 112, right, y + 3, () -> promptFolderName("New folder", "", "Create", name -> {
+        Container folder = Components.toolButton(Feather.FOLDER_PLUS, "New folder", () -> promptFolderName("New folder", "", "Create", name -> {
             layout.createFolder(name);
             owner.renderContent();
         }));
+        folder.setPosition(right - height, y);
+        content.addElement(folder);
+        right -= height + gap;
 
-        if (!layout.topLevelIsByName()) {
-            addTextButton(content, "Sort A-Z", 100, right, y + 3, () -> {
-                layout.resetTopOrder();
-                owner.renderContent();
-            });
+        // Only the order they were dragged into can be undone, so it's greyed out while they're by name.
+        boolean sorted = layout.topLevelIsByName();
+        Container sort = Components.toolButton(Feather.ALIGN_LEFT, sorted ? "Sorted by name" : "Sort A-Z", () -> {
+            layout.resetTopOrder();
+            owner.renderContent();
+        });
+        sort.setDisabled(sorted);
+        sort.setPosition(right - height, y);
+        content.addElement(sort);
+        right -= height + gap;
+
+        // Left out when the window is too narrow for it to be any use.
+        double searchWidth = Math.min(220, right - left - 16);
+        if (searchWidth >= 100) {
+            TextFieldOverlay field = searchField();
+            field.setWidth(searchWidth);
+            field.setPosition(right - searchWidth, y);
+            content.addElement(field);
         }
-        return y + buttonHeight;
+        return y + height;
     }
 
-    private double addTextButton(Container content, String label, double width, double right, double y, Runnable action) {
-        ButtonOverlay button = Components.textButton(label, width, 36);
-        button.setPosition(right - width, y);
-        button.onAction(action);
-        content.addElement(button);
-        return right - width - 12;
+    private TextFieldOverlay searchField() {
+        if (search != null) return search;
+        search = new TextFieldOverlay(220, Components.TOOLBAR_HEIGHT);
+        search.setPlaceholder("Search");
+        search.getStyling().setCornerRadius(Components.TOOLBAR_RADIUS);
+        search.onTextChanged(text -> {
+            query = text.strip();
+            refreshBody();
+        });
+        search.setKeyFilter((key, mods) -> {
+            if (key != GLFW.GLFW_KEY_ESCAPE || search.getText().isEmpty()) return false;
+            clearSearch();
+            refreshBody();
+            return true;
+        });
+        return search;
+    }
+
+    private void clearSearch() {
+        query = "";
+        if (search != null) search.setText("");
     }
 
     Element build(double width, double height) {
         look = CharacterCards.Look.of(App.instance.getAppearance());
-        if (layout.isEmpty()) return buildEmptyState(width, height);
+        folderCards.clear();
+        topGrid = null;
+        if (layout.isEmpty()) {
+            body = null;
+            return buildEmptyState(width, height);
+        }
+        body = Components.transparent(width, height);
+        fillBody();
+        return body;
+    }
 
-        ReorderableGrid grid = new ReorderableGrid(width, height, look.width(), look.height(), look.gap());
-        topGrid = grid;
+    private void refreshBody() {
+        if (body == null) return;
+        Components.clear(body);
+        fillBody();
+    }
+
+    // The grid of everything, or of what matches the search.
+    private void fillBody() {
+        boolean searching = !query.isEmpty();
+        List<Entry<T>> shown = searching ? matches() : layout.topLevel();
+        folderCards.clear();
+        topGrid = null;
+        if (shown.isEmpty()) {
+            body.addElement(Components.emptyState(body.getWidth(), body.getHeight(), Feather.SEARCH,
+                    "No matches", "No " + noun().toLowerCase() + " or folder has that in its name."));
+            return;
+        }
+
+        ReorderableGrid grid = new ReorderableGrid(body.getWidth(), body.getHeight(), look.width(), look.height(), look.gap());
 
         Map<Container, Entry<T>> byCard = new HashMap<>();
         List<Container> cards = new ArrayList<>();
-        folderCards.clear();
-        for (Entry<T> entry : layout.topLevel()) {
+        for (Entry<T> entry : shown) {
             Container card = entry.isFolder() ? folderCard(entry.folder()) : card(entry.item());
             if (entry.isFolder()) folderCards.put(entry.folder(), card);
             card.setContextMenu(entry.isFolder() ? folderMenu(entry.folder()) : itemMenu(entry.item()));
@@ -153,6 +234,14 @@ public abstract class ItemHub<T extends HubItem> {
             }
         });
         grid.onLift((card, lifted) -> card.getStyling().setBorderColor(lifted ? Palette.accent() : CARD_BORDER));
+
+        // Search results aren't an order to rearrange, a dragged card goes back.
+        if (searching) {
+            grid.onReorder(order -> Scheduler.runLater(this::refreshBody));
+            body.addElement(grid);
+            return;
+        }
+        topGrid = grid;
 
         // Only cards can be dropped onto something, not folders.
         grid.setDropTargets((dragged, target) -> !byCard.get(dragged).isFolder() && dragged != target);
@@ -179,10 +268,31 @@ public abstract class ItemHub<T extends HubItem> {
         grid.onReorder(order -> {
             boolean wasCustom = !layout.topLevelIsByName();
             layout.setTopOrder(order.stream().map(byCard::get).toList());
-            // "Sort A-Z" shows up once the order is custom, so redraw to show it.
+            // The sort button turns on once the order is custom, so redraw to show it.
             if (wasCustom != !layout.topLevelIsByName()) Scheduler.runLater(owner::renderContent);
         });
-        return grid;
+        body.addElement(grid);
+    }
+
+    // Folders with the search in their name, and matching items whether or not they're in a folder.
+    private List<Entry<T>> matches() {
+        String wanted = query.toLowerCase(Locale.ROOT);
+        List<Entry<T>> found = new ArrayList<>();
+        for (Entry<T> entry : layout.topLevel()) {
+            if (!entry.isFolder()) {
+                if (matches(entry.item(), wanted)) found.add(entry);
+                continue;
+            }
+            if (entry.folder().getName().toLowerCase(Locale.ROOT).contains(wanted)) found.add(entry);
+            for (T member : layout.members(entry.folder())) {
+                if (matches(member, wanted)) found.add(new Entry<>(member, null));
+            }
+        }
+        return found;
+    }
+
+    private boolean matches(T item, String wanted) {
+        return item.getId().toLowerCase(Locale.ROOT).contains(wanted) || item.getDisplayName().toLowerCase(Locale.ROOT).contains(wanted);
     }
 
     private Element buildEmptyState(double width, double height) {
@@ -229,7 +339,7 @@ public abstract class ItemHub<T extends HubItem> {
         else old.closeImmediately();
     }
 
-    // A folder's cards in a see through panel over the hub, not the sidebar. Dragging a card out of the panel and
+    // A folder's cards in a see through panel over the hub, not the tabs. Dragging a card out of the panel and
     // letting go over the hub takes it out of the folder. Clicking outside, Done or Escape closes it.
     private void showPopout(boolean animate) {
         Folder folder = popoutFolder;
@@ -242,7 +352,7 @@ public abstract class ItemHub<T extends HubItem> {
 
         List<T> members = layout.members(folder);
         double pad = 24, headerHeight = 50;
-        // The popout sits over the content, the sidebar stays usable.
+        // The popout sits over the content, the tabs stay usable.
         double[] area = owner.contentBounds();
         double windowWidth = area[2], windowHeight = area[3];
 
@@ -505,12 +615,19 @@ public abstract class ItemHub<T extends HubItem> {
     }
 
     private Container card(T item) {
+        CharacterCards.Button copy = new CharacterCards.Button(Feather.COPY, "Duplicate " + noun().toLowerCase(), () -> duplicateItem(item));
+        CharacterCards.Button edit = new CharacterCards.Button(Feather.EDIT, "Edit " + noun().toLowerCase(), () -> edit(item));
+        if (!opensChat()) {
+            return CharacterCards.character(look, CharacterCards.Face.of(item),
+                    new CharacterCards.Button(Feather.EDIT, "Edit", () -> edit(item)), List.of(copy));
+        }
         return CharacterCards.character(look, CharacterCards.Face.of(item),
-                () -> edit(item), () -> duplicateItem(item), canExport() ? () -> exportItem(item) : null, () -> confirmDelete(item));
+                new CharacterCards.Button(Feather.MESSAGE_CIRCLE, "Chat", () -> open(item)), List.of(edit, copy));
     }
 
     private Container folderCard(Folder folder) {
         return CharacterCards.folder(look, folder.getName(), layout.members(folder).stream().map(CharacterCards.Face::of).toList(),
-                () -> renameFolder(folder), () -> deleteFolder(folder));
+                new CharacterCards.Button(Feather.FOLDER, "Open", () -> openPopout(folder)),
+                List.of(new CharacterCards.Button(Feather.EDIT, "Rename folder", () -> renameFolder(folder))));
     }
 }

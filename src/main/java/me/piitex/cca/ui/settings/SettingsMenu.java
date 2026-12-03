@@ -382,7 +382,7 @@ public class SettingsMenu implements ContentMenu {
 
         f.section("Surfaces");
         colorRow(f, current, Slot.WINDOW, "Behind everything; the animated background is drawn over it. Always opaque.");
-        colorRow(f, current, Slot.PANEL, "The sidebar and the settings panels. Lower its opacity to let the background show through.");
+        colorRow(f, current, Slot.PANEL, "The top bar and the settings panels. Lower its opacity to let the background show through.");
         colorRow(f, current, Slot.FIELD, "Text boxes, dropdowns and message bubbles.");
 
         f.section("Text");
@@ -394,7 +394,7 @@ public class SettingsMenu implements ContentMenu {
         colorRow(f, current, Slot.BORDER, "Outlines around panels, and dividers.");
 
         f.section("Hover");
-        colorRow(f, current, Slot.BUTTON_HOVER, "Standard buttons, and sidebar and tab items, when the mouse is over them.");
+        colorRow(f, current, Slot.BUTTON_HOVER, "Standard buttons, and tab items, when the mouse is over them.");
         colorRow(f, current, Slot.FIELD_HOVER, "Text boxes and dropdowns when the mouse is over them.");
         colorRow(f, current, Slot.ACCENT_HOVER, "Primary buttons, the send button and the slider handle.");
         colorRow(f, current, Slot.ROW_HOVER, "Character cards and list rows that aren't selected.");

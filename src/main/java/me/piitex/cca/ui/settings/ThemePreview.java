@@ -30,13 +30,14 @@ final class ThemePreview {
     static final double WIDTH = ChatPreview.WIDTH;
 
     private static final double INSET = 10;
-    private static final double SIDEBAR_WIDTH = 96;
+    private static final double BAR_HEIGHT = 40;
+    private static final double TAB_HEIGHT = 28;
     private static final double PADDING = 12;
     private static final double ROW = 34;
     private static final double GAP = 10;
     private static final String[] NAV = {"Characters", "Models", "Settings"};
 
-    private final Container root, sidebar, badge, bubble, card;
+    private final Container root, topBar, badge, bubble, card;
     private final Container[] nav = new Container[NAV.length];
     private final TextOverlay[] navText = new TextOverlay[NAV.length];
     private final ScrollContainer panel;
@@ -61,32 +62,33 @@ final class ThemePreview {
         root = new Container(WIDTH, height);
         root.getStyling().setBorderThickness(1f);
 
-        double inner = height - 2 * INSET;
-        sidebar = surface(SIDEBAR_WIDTH, inner);
-        sidebar.setPosition(INSET, INSET);
-        root.addElement(sidebar);
+        double barWidth = WIDTH - 2 * INSET;
+        double tabWidth = (barWidth - 6 * (NAV.length + 1)) / NAV.length;
+        topBar = surface(barWidth, BAR_HEIGHT);
+        topBar.setPosition(INSET, INSET);
+        root.addElement(topBar);
         for (int i = 0; i < NAV.length; i++) {
             int index = i;
-            nav[i] = surface(SIDEBAR_WIDTH - 16, 30);
-            nav[i].setPosition(8, 10 + i * 36);
+            nav[i] = surface(tabWidth, TAB_HEIGHT);
+            nav[i].setPosition(6 + i * (tabWidth + 6), (BAR_HEIGHT - TAB_HEIGHT) / 2.0);
             SettingsUi.clickable(nav[i], () -> {
                 active = index;
                 styleNav();
             });
             navText[i] = new TextOverlay(NAV[i], 12f, Color.WHITE);
-            navText[i].setPosition(10, (30 - navText[i].getHeight()) / 2.0);
+            navText[i].setPosition((tabWidth - navText[i].getWidth()) / 2.0, (TAB_HEIGHT - navText[i].getHeight()) / 2.0);
             SettingsUi.clickable(navText[i], () -> {
                 active = index;
                 styleNav();
             });
             nav[i].addElement(navText[i]);
-            sidebar.addElement(nav[i]);
+            topBar.addElement(nav[i]);
         }
 
-        double panelX = INSET + SIDEBAR_WIDTH + INSET;
-        double panelWidth = Math.max(0, WIDTH - panelX - INSET);
-        panel = new ScrollContainer(panelWidth, inner);
-        panel.setPosition(panelX, INSET);
+        double panelY = INSET + BAR_HEIGHT + INSET;
+        double panelWidth = barWidth;
+        panel = new ScrollContainer(panelWidth, Math.max(0, height - panelY - INSET));
+        panel.setPosition(INSET, panelY);
         panel.getStyling().setBorderThickness(0f);
         root.addElement(panel);
 
@@ -220,8 +222,8 @@ final class ThemePreview {
         root.getStyling().setBorderColor(theme.fresh(Slot.BORDER));
         root.getStyling().setCornerRadius(Math.max(r, 8f));
 
-        Components.fill(sidebar, theme.fresh(Slot.PANEL));
-        sidebar.getStyling().setCornerRadius(r);
+        Components.fill(topBar, theme.fresh(Slot.PANEL));
+        topBar.getStyling().setCornerRadius(r);
         Components.fill(panel, theme.fresh(Slot.PANEL));
         panel.getStyling().setCornerRadius(r);
         panel.getScrollBarStyle().setThumbColor(theme.fresh(Slot.SCROLL_THUMB));

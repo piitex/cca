@@ -8,6 +8,7 @@ import me.piitex.cca.ui.Components;
 import me.piitex.cca.ui.chat.ChatPreview;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.containers.Container;
+import me.piitex.engine.ui.icons.Feather;
 import me.piitex.engine.ui.scroll.ScrollContainer;
 
 import java.util.List;
@@ -46,8 +47,10 @@ final class CardPreview {
         };
 
         List<Container> cards = List.of(
-                CharacterCards.character(look, FACES.get(0), none, none, none, none),
-                CharacterCards.folder(look, "Friends", FACES, none, none));
+                CharacterCards.character(look, FACES.get(0), new CharacterCards.Button(Feather.MESSAGE_CIRCLE, "Chat", none),
+                        List.of(new CharacterCards.Button(Feather.EDIT, "Edit character", none), new CharacterCards.Button(Feather.COPY, "Duplicate character", none))),
+                CharacterCards.folder(look, "Friends", FACES, new CharacterCards.Button(Feather.FOLDER, "Open", none),
+                        List.of(new CharacterCards.Button(Feather.EDIT, "Rename folder", none))));
         double gap = Math.min(PADDING, look.gap());
         double x = (list.getWidth() - look.width()) / 2.0, y = 0;
         for (Container card : cards) {

@@ -9,7 +9,10 @@ First public release.
 
 ### Added
 - Character cards: create, edit, import and export (SillyTavern- and BackyardAI-style PNG cards)
+- Editing a character straight from its chat: the Edit Character button, its avatar or a message's right click menu
+- Chat avatar options: seven shapes, corner roundness, borders and the size of your own picture
 - Users (personas), lorebooks, chats and folders
+- Tabs along the top, with searchable pages of portrait cards that show their buttons on hover
 - Local models through llama.cpp, with in-app download of the backend and models from Hugging Face
 - Connection to an OpenAI-compatible server or cloud endpoint
 - Hardware probe with setting suggestions

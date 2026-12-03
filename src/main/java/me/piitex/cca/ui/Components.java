@@ -60,6 +60,10 @@ public final class Components {
 
     public static final double CONTROL_SIZE = 32;
 
+    // The row of controls above the hubs, all one height with the same corners.
+    public static final double TOOLBAR_HEIGHT = 34;
+    public static final float TOOLBAR_RADIUS = 8f;
+
     private Components() {
     }
 
@@ -132,6 +136,13 @@ public final class Components {
         iconOverlay.setCursorMode(CursorMode.POINTER);
         iconOverlay.onMouseClick(event -> action.run());
         button.addElement(iconOverlay);
+        return button;
+    }
+
+    // A square icon button on a filled background, for a toolbar.
+    public static Container toolButton(IconAsset icon, String tooltip, Runnable action) {
+        Container button = iconButton(icon, tooltip, TOOLBAR_HEIGHT, 16, TOOLBAR_RADIUS, Palette.textColor(), Palette.buttonHover(), action);
+        button.getStyling().setBackgroundColor(Palette.button());
         return button;
     }
 

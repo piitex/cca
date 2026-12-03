@@ -37,6 +37,11 @@ public class CharacterHub extends ItemHub<Character> {
     }
 
     @Override
+    protected boolean opensChat() {
+        return true;
+    }
+
+    @Override
     protected void edit(Character character) {
         owner.editCharacter(character);
     }

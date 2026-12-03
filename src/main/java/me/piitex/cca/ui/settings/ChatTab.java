@@ -2,6 +2,7 @@ package me.piitex.cca.ui.settings;
 
 import me.piitex.cca.config.AppearanceSettings;
 import me.piitex.cca.ui.Components;
+import me.piitex.cca.ui.chat.AvatarBorderColor;
 import me.piitex.cca.ui.chat.AvatarShape;
 import me.piitex.cca.ui.chat.ChatPreview;
 import me.piitex.cca.ui.chat.ChatStyleType;
@@ -79,17 +80,34 @@ final class ChatTab {
             f.row("Show yours", "Also show a picture next to your own messages.", SettingsUi.toggle(draft.avatarShowUser, this::edited));
             f.row("Shape", "How avatars are cut.", SettingsUi.choice(draft.avatarShape,
                     Arrays.stream(AvatarShape.values()).map(AvatarShape::getId).toList(),
-                    id -> AvatarShape.fromId(id).getLabel(), this::edited));
+                    id -> AvatarShape.fromId(id).getLabel(), this::restructured));
+            if (AvatarShape.fromId(draft.avatarShape.get()) == AvatarShape.ROUNDED) {
+                f.row("Corner roundness", "How round the corners are, as a percent of the avatar's short side.", SettingsUi.intSpinner(draft.avatarRoundness, 0, 50, 1, this::edited));
+            }
             if (roleplay) {
                 f.row("Portrait width", "How wide the character's picture is on each message.", SettingsUi.intSpinner(draft.portraitWidth, 16, 600, 1, this::edited));
                 f.row("Portrait height", "How tall the character's picture is on each message.", SettingsUi.intSpinner(draft.portraitHeight, 16, 600, 1, this::edited));
+                f.row("Your size", "How big your own picture is on each message.", SettingsUi.intSpinner(draft.avatarUserSize, 16, 256, 1, this::edited));
             } else {
                 f.row("Width", "How wide an avatar is. Type any size.", SettingsUi.intSpinner(draft.avatarWidth, 16, 256, 1, this::edited));
                 f.row("Height", "How tall an avatar is. Type any size.", SettingsUi.intSpinner(draft.avatarHeight, 16, 256, 1, this::edited));
             }
+            avatarBorder(f);
             new ImageSection(draft.avatarImage, "avatar", () -> null, this::edited, this::restructured).layout(f, "Avatar picture");
         }
         f.endCard();
+    }
+
+    private void avatarBorder(SettingsForm f) {
+        f.section("Avatar border");
+        f.row("Thickness", "A line around each avatar. 0 is no border.", SettingsUi.intSpinner(draft.avatarBorderWidth, 0, 12, 1, this::edited));
+        f.row("Spacing", "Room between the border and the picture.", SettingsUi.intSpinner(draft.avatarBorderGap, 0, 12, 1, this::edited));
+        f.row("Color", "Per character uses the color of their initial badge.", SettingsUi.choice(draft.avatarBorderColorMode,
+                Arrays.stream(AvatarBorderColor.values()).map(AvatarBorderColor::getId).toList(),
+                id -> AvatarBorderColor.fromId(id).getLabel(), this::restructured));
+        if (AvatarBorderColor.fromId(draft.avatarBorderColorMode.get()) == AvatarBorderColor.CUSTOM) {
+            f.row("Custom color", "The color of the border.", SettingsUi.color(draft.avatarBorderColor, true, this::edited));
+        }
     }
 
     private void edited() {
