@@ -8,6 +8,7 @@ import me.piitex.cca.model.PrivateFolders;
 import me.piitex.cca.theme.Themes;
 import me.piitex.cca.ui.GrammarChecker;
 import me.piitex.cca.ui.MenuManager;
+import me.piitex.cca.update.AppUpdater;
 import me.piitex.engine.Engine;
 import me.piitex.engine.Window;
 import me.piitex.engine.WindowOptions;
@@ -36,6 +37,7 @@ public class App {
     public App() {
         instance = this;
         initializeConfigurations();
+        AppUpdater.removeOldInstallers();
         initializeWindow();
     }
 

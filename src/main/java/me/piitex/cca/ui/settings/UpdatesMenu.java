@@ -4,6 +4,7 @@ import me.piitex.cca.backend.local.BackendInstaller;
 import me.piitex.cca.ui.Components;
 import me.piitex.cca.ui.ContentMenu;
 import me.piitex.cca.ui.MainMenu;
+import me.piitex.cca.update.AppUpdater;
 import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.containers.Container;
@@ -14,8 +15,8 @@ import static me.piitex.cca.ui.settings.SettingsUi.PANEL_PADDING;
 import static me.piitex.cca.ui.settings.SettingsUi.TAB_HEIGHT;
 
 /**
- * The Updates screen. The Backend tab installs and updates llama.cpp, the App tab is for updating CCA itself
- * and isn't built yet. Nothing here is saved the way the settings are, each button does its work as it's pressed.
+ * The Updates screen. The Backend tab installs and updates llama.cpp, the App tab updates CCA itself. Nothing here
+ * is saved the way the settings are, each button does its work as it's pressed.
  */
 public class UpdatesMenu implements ContentMenu {
     private final MainMenu owner;
@@ -50,14 +51,17 @@ public class UpdatesMenu implements ContentMenu {
 
     private final ScrollMemory scrollMemory = new ScrollMemory();
     private final BackendTab backend = new BackendTab(scrollMemory, this::redraw);
-    // An install outlives this screen, so it stops listening when it closes.
+    private final AppTab app = new AppTab(scrollMemory, this::redraw);
+    // Installs and downloads outlive this screen, so it stops listening when it closes.
     private final Runnable installerEvent = () -> Scheduler.runLater(this::installerChanged);
+    private final Runnable updaterEvent = () -> Scheduler.runLater(this::updaterChanged);
     private Tab activeTab = Tab.BACKEND;
     private boolean closed;
 
     public UpdatesMenu(MainMenu owner) {
         this.owner = owner;
         BackendInstaller.get().addListener(installerEvent);
+        AppUpdater.get().addListener(updaterEvent);
     }
 
     @Override
@@ -69,6 +73,9 @@ public class UpdatesMenu implements ContentMenu {
     public void close() {
         closed = true;
         backend.close();
+        app.close();
+        AppUpdater.get().removeListener(updaterEvent);
+        AppUpdater.get().dismiss(); // A failure was shown, a finished download stays ready.
         BackendInstaller installer = BackendInstaller.get();
         installer.removeListener(installerEvent);
         installer.acknowledge(); // The result was shown, no need to show it again next visit.
@@ -80,6 +87,10 @@ public class UpdatesMenu implements ContentMenu {
 
     private void installerChanged() {
         if (!closed) backend.installerChanged();
+    }
+
+    private void updaterChanged() {
+        if (!closed && activeTab == Tab.APP) app.updaterChanged();
     }
 
     @Override
@@ -97,8 +108,7 @@ public class UpdatesMenu implements ContentMenu {
         double bodyHeight = Math.max(0, height - PANEL_PADDING - bodyY);
         Element body = switch (activeTab) {
             case BACKEND -> backend.build(innerWidth, bodyHeight);
-            case APP -> Components.emptyState(innerWidth, bodyHeight, Feather.PACKAGE, "Updating the app isn't built yet",
-                    "Updates for CCA itself will be installed from here.");
+            case APP -> app.build(innerWidth, bodyHeight);
         };
         body.setPosition(PANEL_PADDING, bodyY);
         panel.addElement(body);

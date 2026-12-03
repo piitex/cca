@@ -6,7 +6,7 @@
 
     <groupId>me.piitex.cca</groupId>
     <artifactId>cca</artifactId>
-    <version>1.0</version>
+    <version>1.1</version>
 
     <name>CCA</name>
     <description>Desktop app for chatting with AI characters, built on RenGL.</description>
@@ -27,7 +27,7 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <rengl.version>0.1.1</rengl.version>
+        <rengl.version>0.2.0</rengl.version>
     </properties>
 
     <dependencies>
@@ -77,6 +77,22 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <!-- Only version.properties is filtered, filtering would corrupt the fonts and images. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>version.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>version.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

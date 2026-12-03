@@ -42,13 +42,15 @@ but have had little testing. Please report problems you run into.
 * App password: character, user and chat data and your keys are encrypted on disk
 * Custom themes, animated backgrounds, spell checker
 * Update or switch the llama.cpp backend from inside the app
+* Check for new versions of CCA from inside the app (on Windows it downloads and opens the installer)
 
 ## Privacy
 
 CCA has no telemetry and no account. It only talks to the network when you ask it to:
 
 * **Hugging Face**, to browse and download models
-* **GitHub**, to find and download llama.cpp releases (CCA itself does not check for updates)
+* **GitHub**, to find and download llama.cpp releases, and new versions of CCA when you open the
+  Updates screen's App tab
 * **The server or cloud endpoint you configure**, to generate replies. Your messages go there, so
   choose one you trust.
 

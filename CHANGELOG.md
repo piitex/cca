@@ -3,17 +3,26 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0] - Unreleased
+## [1.1] - Unreleased
+
+### Added
+- Updates screen, App tab: checks GitHub for a new version of CCA, shows what's new and downloads it with a
+  checksum check. On Windows it then opens the installer; on Linux and macOS it says how to install it
+- Editing a character straight from its chat: the Edit Character button, its avatar or a message's right click menu
+- Chat avatar options: seven shapes, corner roundness, borders and the size of your own picture
+- Tabs along the top, with searchable pages of portrait cards that show their buttons on hover and a button for a
+  new one at the bottom
+
+### Changed
+- Updated to RenGL 0.2.0
+
+## [1.0] - 2026-11-10
 
 First public release.
 
 ### Added
 - Character cards: create, edit, import and export (SillyTavern- and BackyardAI-style PNG cards)
-- Editing a character straight from its chat: the Edit Character button, its avatar or a message's right click menu
-- Chat avatar options: seven shapes, corner roundness, borders and the size of your own picture
 - Users (personas), lorebooks, chats and folders
-- Tabs along the top, with searchable pages of portrait cards that show their buttons on hover and a button for a
-  new one at the bottom
 - Local models through llama.cpp, with in-app download of the backend and models from Hugging Face
 - Connection to an OpenAI-compatible server or cloud endpoint
 - Hardware probe with setting suggestions

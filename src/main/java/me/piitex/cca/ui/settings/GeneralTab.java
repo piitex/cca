@@ -5,13 +5,13 @@ import me.piitex.cca.config.AppConfig;
 import me.piitex.cca.config.AppearanceSettings;
 import me.piitex.cca.crypto.FileCrypter;
 import me.piitex.cca.ui.Components;
+import me.piitex.cca.ui.SystemOpen;
 import me.piitex.engine.ui.Element;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 
 import static me.piitex.cca.ui.settings.SettingsUi.CONTROL_HEIGHT;
 
@@ -59,7 +59,7 @@ final class GeneralTab {
         Path folder = App.environment.getDataDirectory();
         f.section("Data");
         ButtonOverlay open = Components.secondaryButton("Open folder", 13f, BUTTON_WIDTH, CONTROL_HEIGHT);
-        open.onAction(() -> openFolder(folder));
+        open.onAction(() -> SystemOpen.open(folder.toString()));
         f.row("Data folder", "Characters, chats, models, themes and settings are kept in " + folder + ".", open);
         f.endCard();
     }
@@ -151,14 +151,4 @@ final class GeneralTab {
         App.window.center();
     }
 
-    // AWT's Desktop can't be used next to the engine's window, so ask the OS directly.
-    private static void openFolder(Path folder) {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String opener = os.contains("mac") ? "open" : os.contains("win") ? "explorer" : "xdg-open";
-        try {
-            new ProcessBuilder(opener, folder.toString()).start();
-        } catch (IOException e) {
-            App.logger.error("Could not open {}", folder, e);
-        }
-    }
 }
