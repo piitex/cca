@@ -13,11 +13,14 @@ import me.piitex.engine.ui.color.LinearGradient;
 import me.piitex.engine.ui.color.Paint;
 import me.piitex.engine.ui.containers.Container;
 import me.piitex.engine.ui.containers.ModalContainer;
+import me.piitex.engine.ui.icons.Feather;
 import me.piitex.engine.ui.image.IconAsset;
 import me.piitex.engine.ui.layout.HorizontalLayout;
 import me.piitex.engine.ui.layout.Layout;
 import me.piitex.engine.ui.layout.StackLayout;
 import me.piitex.engine.ui.layout.VerticalLayout;
+import me.piitex.engine.ui.menu.MenuItem;
+import me.piitex.engine.ui.menu.PopupMenu;
 import me.piitex.engine.ui.overlays.ButtonOverlay;
 import me.piitex.engine.ui.overlays.CheckBoxOverlay;
 import me.piitex.engine.ui.overlays.IconOverlay;
@@ -549,6 +552,34 @@ public final class Components {
         modal.setBackdropColor(new Color(0f, 0f, 0f, 0.60f));
         modal.show(App.window);
         modal.getContent().playTransition(new ScaleTransition(0.94f, 1f, 0.16f, Easing.EASE_OUT, null));
+    }
+
+    // Right click menus
+
+    // A bit roomier than the engine's default, with a soft accent highlight and muted icons.
+    public static PopupMenu popupMenu() {
+        PopupMenu menu = new PopupMenu();
+        menu.setFontSize(13.5f);
+        menu.setItemHeight(34f);
+        menu.setMinWidth(210f);
+        menu.setBackgroundColor(Palette.panel(1f));
+        menu.setHoverColor(Palette.tintStrong());
+        menu.setBorderColor(Palette.border());
+        menu.setIconColor(Palette.muted());
+        return menu;
+    }
+
+    public static MenuItem menuItem(String label, IconAsset icon, Runnable action) {
+        MenuItem item = new MenuItem(label, action);
+        item.setIcon(icon);
+        return item;
+    }
+
+    // Drawn in red, for anything that deletes.
+    public static MenuItem deleteItem(String label, Runnable action) {
+        MenuItem item = menuItem(label, Feather.TRASH, action);
+        item.setDestructive(true);
+        return item;
     }
 
     // Cancel on the left, the confirm button on the right.

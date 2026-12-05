@@ -527,7 +527,7 @@ public abstract class ItemHub<T extends HubItem> {
 
         List<MenuItem> move = new ArrayList<>();
         for (Folder folder : layout.folders()) {
-            MenuItem entry = new MenuItem(folder.getName(), () -> {
+            MenuItem entry = Components.menuItem(folder.getName(), Feather.FOLDER, () -> {
                 layout.move(item, folder);
                 owner.renderContent();
             });
@@ -535,33 +535,36 @@ public abstract class ItemHub<T extends HubItem> {
             move.add(entry);
         }
         if (!move.isEmpty()) move.add(MenuItem.separator());
-        move.add(new MenuItem("New folder...", () -> promptFolderName("New folder", "", "Create", name -> {
+        move.add(Components.menuItem("New folder...", Feather.FOLDER_PLUS, () -> promptFolderName("New folder", "", "Create", name -> {
             layout.move(item, layout.createFolder(name));
             owner.renderContent();
         })));
 
-        PopupMenu menu = new PopupMenu();
-        menu.add(MenuItem.submenu("Move to folder", move.toArray(new MenuItem[0])));
+        PopupMenu menu = Components.popupMenu();
+        menu.add(Components.menuItem("Edit", Feather.EDIT, () -> edit(item)));
+        menu.add(Components.menuItem("Duplicate", Feather.COPY, () -> duplicateItem(item)));
+        if (canExport()) menu.add(Components.menuItem("Export as card...", Feather.DOWNLOAD, () -> exportItem(item)));
+        menu.addSeparator();
+        MenuItem moveMenu = MenuItem.submenu("Move to folder", move.toArray(new MenuItem[0]));
+        moveMenu.setIcon(Feather.FOLDER);
+        menu.add(moveMenu);
         if (current != null) {
-            menu.add("Remove from folder", () -> {
+            menu.add(Components.menuItem("Remove from folder", Feather.X, () -> {
                 layout.move(item, null);
                 owner.renderContent();
-            });
+            }));
         }
         menu.addSeparator();
-        menu.add("Edit", () -> edit(item));
-        menu.add("Duplicate", () -> duplicateItem(item));
-        if (canExport()) menu.add("Export as card...", () -> exportItem(item));
-        menu.add("Delete", () -> confirmDelete(item));
+        menu.add(Components.deleteItem("Delete", () -> confirmDelete(item)));
         return menu;
     }
 
     private PopupMenu folderMenu(Folder folder) {
-        PopupMenu menu = new PopupMenu();
-        menu.add("Open", () -> openPopout(folder));
-        menu.add("Rename...", () -> renameFolder(folder));
+        PopupMenu menu = Components.popupMenu();
+        menu.add(Components.menuItem("Open", Feather.FOLDER, () -> openPopout(folder)));
+        menu.add(Components.menuItem("Rename...", Feather.EDIT, () -> renameFolder(folder)));
         menu.addSeparator();
-        menu.add("Delete folder", () -> deleteFolder(folder));
+        menu.add(Components.deleteItem("Delete folder", () -> deleteFolder(folder)));
         return menu;
     }
 
