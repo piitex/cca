@@ -141,18 +141,14 @@ final class GenerateDialog {
         stage = Stage.PROMPT;
 
         panel = new Container(width(), height());
-        panel.useTheme();
-        panel.getStyling().setCornerRadius(Components.PANEL_RADIUS);
-        Components.fill(panel, Palette.panel(1f));
-        panel.getStyling().setBorderThickness(1f);
-        panel.getStyling().setBorderColor(Palette.border());
+        Components.styleDialog(panel);
 
         modal = new ModalContainer(panel);
         // A stray click shouldn't throw away a reply.
         modal.setDismissOnBackdropClick(false);
         modal.onClose(this::abandon);
         render();
-        modal.show(App.window);
+        Components.showModal(modal);
         Scheduler.runLater(() -> App.window.requestFocus(promptField));
     }
 

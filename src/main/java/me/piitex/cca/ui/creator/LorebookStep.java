@@ -148,7 +148,7 @@ final class LorebookStep {
     private void edit(String keyword, String content) {
         double width = 380, fieldWidth = width - 48;
         VerticalLayout panel = Components.dialogPanel(width, 340);
-        panel.addElement(new TextOverlay("Edit Lore Entry", 16f, Palette.text()));
+        panel.addElement(Components.dialogTitle("Edit Lore Entry"));
 
         TextFieldOverlay keywordInput = new TextFieldOverlay(fieldWidth, 36);
         keywordInput.setPlaceholder("Keyword, e.g. sword");
@@ -178,6 +178,6 @@ final class LorebookStep {
             owner.renderContent();
         });
         panel.addElement(Components.dialogButtons(fieldWidth, modal, save));
-        modal.show(App.window);
+        Components.showModal(modal);
     }
 }

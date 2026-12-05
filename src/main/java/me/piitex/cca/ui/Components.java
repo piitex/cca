@@ -5,6 +5,9 @@ import me.piitex.cca.theme.Palette;
 import me.piitex.engine.scheduler.Scheduler;
 import me.piitex.engine.ui.CursorMode;
 import me.piitex.engine.ui.Element;
+import me.piitex.engine.ui.animation.Easing;
+import me.piitex.engine.ui.animation.ScaleTransition;
+import me.piitex.engine.ui.color.BoxShadow;
 import me.piitex.engine.ui.color.Color;
 import me.piitex.engine.ui.color.LinearGradient;
 import me.piitex.engine.ui.color.Paint;
@@ -183,6 +186,8 @@ public final class Components {
     }
 
     public static final float PANEL_RADIUS = 20f;
+    // Deeper than the one under menus, a dialog sits further off the window.
+    private static final BoxShadow DIALOG_SHADOW = new BoxShadow(new Color(0f, 0f, 0f, 0.45f), 30f, 10f);
 
     // The see through panel the chat, creators and settings are drawn in.
     public static Container panel(double width, double height) {
@@ -278,15 +283,15 @@ public final class Components {
     public static void notice(String title, String body) {
         double width = 340, inner = width - 48;
         TextFlowOverlay text = new TextFlowOverlay(body, inner, 13f, Palette.muted());
-        VerticalLayout panel = dialogPanel(width, 150 + text.getHeight());
-        panel.addElement(new TextOverlay(title, 16f, Palette.text()));
+        VerticalLayout panel = dialogPanel(width, 136 + text.getHeight());
+        panel.addElement(dialogTitle(title));
         panel.addElement(text);
 
         ModalContainer modal = new ModalContainer(panel);
         ButtonOverlay close = accentButton("OK", 13f, inner, 38);
         close.onAction(modal::close);
         panel.addElement(close);
-        modal.show(App.window);
+        showModal(modal);
     }
 
     // Asks before deleting something that can't be undone. onConfirm runs after the dialog closes.
@@ -321,8 +326,8 @@ public final class Components {
         double width = 340, inner = width - 48;
         // The height follows the text, a long warning would otherwise push the buttons out of the panel.
         TextFlowOverlay text = new TextFlowOverlay(body, inner, 13f, Palette.muted());
-        VerticalLayout panel = dialogPanel(width, 150 + text.getHeight() + 38 * options.size());
-        panel.addElement(new TextOverlay(title, 16f, Palette.text()));
+        VerticalLayout panel = dialogPanel(width, 136 + text.getHeight() + 38 * options.size());
+        panel.addElement(dialogTitle(title));
         panel.addElement(text);
 
         List<CheckBoxOverlay> checks = new ArrayList<>();
@@ -331,6 +336,7 @@ public final class Components {
             checks.add(check);
             HorizontalLayout row = new HorizontalLayout(inner, 24);
             row.setSpacing(10f);
+            row.setAlignment(Layout.Alignment.CENTER_LEFT);
             clearStyle(row);
             row.addElement(check);
             TextOverlay label = new TextOverlay(option, 13f, Palette.text());
@@ -356,7 +362,7 @@ public final class Components {
             onConfirm.accept(ticked);
         });
         panel.addElement(dialogButtons(inner, modal, confirm));
-        modal.show(App.window);
+        showModal(modal);
     }
 
     /**
@@ -368,8 +374,8 @@ public final class Components {
         double width = 360, inner = width - 48, rowHeight = 30;
         TextFlowOverlay text = new TextFlowOverlay(body, inner, 13f, Palette.muted());
         double listHeight = Math.min(options.size(), 7) * rowHeight;
-        VerticalLayout panel = dialogPanel(width, 160 + text.getHeight() + listHeight);
-        panel.addElement(new TextOverlay(title, 16f, Palette.text()));
+        VerticalLayout panel = dialogPanel(width, 152 + text.getHeight() + listHeight);
+        panel.addElement(dialogTitle(title));
         panel.addElement(text);
 
         ScrollContainer list = new ScrollContainer(inner, listHeight);
@@ -379,6 +385,7 @@ public final class Components {
             checks.add(check);
             HorizontalLayout row = new HorizontalLayout(inner, rowHeight);
             row.setSpacing(10f);
+            row.setAlignment(Layout.Alignment.CENTER_LEFT);
             clearStyle(row);
             row.addElement(check);
             TextOverlay label = new TextOverlay(options.get(i), 13f, Palette.text());
@@ -406,7 +413,7 @@ public final class Components {
             onConfirm.accept(ticked);
         });
         panel.addElement(dialogButtons(inner, modal, confirm));
-        modal.show(App.window);
+        showModal(modal);
     }
 
     /**
@@ -423,8 +430,8 @@ public final class Components {
     public static void promptText(String title, String placeholder, String initial, String confirmLabel,
                                   int maxLength, boolean allowBlank, Consumer<String> onConfirm, Runnable onDismiss) {
         double width = 360, inner = width - 48;
-        VerticalLayout panel = dialogPanel(width, 200);
-        panel.addElement(new TextOverlay(title, 16f, Palette.text()));
+        VerticalLayout panel = dialogPanel(width, 176);
+        panel.addElement(dialogTitle(title));
 
         TextFieldOverlay field = new TextFieldOverlay(inner, 38);
         field.setPlaceholder(placeholder);
@@ -451,7 +458,7 @@ public final class Components {
         ButtonOverlay confirm = accentButton(confirmLabel, 13f, (inner - 12) / 2, 38);
         confirm.onAction(submit);
         panel.addElement(dialogButtons(inner, modal, confirm));
-        modal.show(App.window);
+        showModal(modal);
         Scheduler.runLater(() -> App.window.requestFocus(field));
     }
 
@@ -463,8 +470,8 @@ public final class Components {
                                        Function<List<String>, String> check, Runnable onDone) {
         double width = 380, inner = width - 48;
         TextFlowOverlay bodyText = new TextFlowOverlay(body, inner, 13f, Palette.muted());
-        VerticalLayout panel = dialogPanel(width, 175 + bodyText.getHeight() + 52 * placeholders.size());
-        panel.addElement(new TextOverlay(title, 16f, Palette.text()));
+        VerticalLayout panel = dialogPanel(width, 167 + bodyText.getHeight() + 52 * placeholders.size());
+        panel.addElement(dialogTitle(title));
         panel.addElement(bodyText);
 
         List<TextFieldOverlay> fields = new ArrayList<>();
@@ -510,17 +517,38 @@ public final class Components {
         ButtonOverlay confirm = accentButton(confirmLabel, 13f, (inner - 12) / 2, 38);
         confirm.onAction(submit);
         panel.addElement(dialogButtons(inner, modal, confirm));
-        modal.show(App.window);
+        showModal(modal);
         Scheduler.runLater(() -> App.window.requestFocus(fields.get(0)));
     }
 
     public static VerticalLayout dialogPanel(double width, double height) {
         VerticalLayout panel = new VerticalLayout(width, height);
-        panel.useTheme();
+        styleDialog(panel);
         panel.setPadding(24f);
         panel.setSpacing(14f);
-        panel.setAlignment(Layout.Alignment.TOP_CENTER);
+        panel.setAlignment(Layout.Alignment.TOP_LEFT);
         return panel;
+    }
+
+    // Solid, rounded, thinly outlined and floating on a shadow. Shared with the dialogs that lay themselves out.
+    public static void styleDialog(Container panel) {
+        panel.useTheme();
+        fill(panel, Palette.panel(1f));
+        panel.getStyling().setBorderThickness(1f);
+        panel.getStyling().setBorderColor(Palette.border());
+        panel.getStyling().setCornerRadius(PANEL_RADIUS);
+        panel.getStyling().setShadow(DIALOG_SHADOW);
+    }
+
+    public static TextOverlay dialogTitle(String title) {
+        return new TextOverlay(title, 18f, Palette.text());
+    }
+
+    // Dims the window a bit more than usual and pops the panel in.
+    public static void showModal(ModalContainer modal) {
+        modal.setBackdropColor(new Color(0f, 0f, 0f, 0.60f));
+        modal.show(App.window);
+        modal.getContent().playTransition(new ScaleTransition(0.94f, 1f, 0.16f, Easing.EASE_OUT, null));
     }
 
     // Cancel on the left, the confirm button on the right.
