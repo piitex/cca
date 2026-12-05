@@ -349,7 +349,6 @@ public class MainMenu {
         Components.clear(content);
 
         double contentWidth = content.getWidth();
-        double headerY = PADDING;
         String title = openMenu != null ? openMenu.getTitle() : switch (activeSection) {
             case CHARACTERS -> "Characters";
             case USERS -> "Users";
@@ -358,52 +357,15 @@ public class MainMenu {
             case SETTINGS -> "Settings";
         };
 
-        TextOverlay titleText = new TextOverlay(title, 24f, Palette.text());
-        titleText.setPosition(PADDING, headerY);
-        content.addElement(titleText);
-        double headerBottom = headerY + titleText.getHeight();
-
-        // The hubs have a count by the title and their toolbar beside it, with no line under them, and the button for a
-        // new one at the bottom.
         ItemHub<?> shownHub = openMenu != null ? null : switch (activeSection) {
             case CHARACTERS -> hub;
             case USERS -> userHub;
             default -> null;
         };
 
-        double bodyY;
-        if (shownHub != null) {
-            TextOverlay count = new TextOverlay(String.valueOf(shownHub.count()), 14f, Palette.muted());
-            double countX = PADDING + titleText.getWidth() + 10;
-            count.setPosition(countX, headerY + (titleText.getHeight() - count.getHeight()) / 2.0 + 2);
-            content.addElement(count);
-
-            double toolbarY = headerY + (titleText.getHeight() - Components.TOOLBAR_HEIGHT) / 2.0;
-            double toolbarBottom = shownHub.addToolbar(content, countX + count.getWidth(), contentWidth - PADDING, toolbarY);
-            bodyY = Math.max(headerBottom, toolbarBottom) + 20;
-        } else {
-            double buttonY = headerY - 4;
-            if (openMenu instanceof ChatMenu || openMenu instanceof CreatorMenu) {
-                ButtonOverlay back = Components.textButton("< Back", 90, 36);
-                back.setPosition(contentWidth - PADDING - 90, buttonY);
-                back.onAction(this::closeMenu);
-                content.addElement(back);
-                headerBottom = Math.max(headerBottom, buttonY + 36);
-                if (openMenu instanceof ChatMenu chat) {
-                    ButtonOverlay edit = Components.secondaryButton("Edit Character", 13f, 130, 36);
-                    edit.setPosition(contentWidth - PADDING - 90 - 10 - 130, buttonY);
-                    edit.onAction(() -> editCharacterFromChat(chat.getCharacter()));
-                    content.addElement(edit);
-                }
-            }
-
-            double dividerY = headerBottom + 20;
-            SeparatorOverlay divider = new SeparatorOverlay(Math.max(0, contentWidth - 2 * PADDING));
-            divider.setLineColor(Palette.border());
-            divider.setPosition(PADDING, dividerY);
-            content.addElement(divider);
-            bodyY = dividerY + divider.getHeight() + 20;
-        }
+        // These pages have no header, the lit nav button already says where this is and their panel gets the room.
+        boolean headerless = openMenu instanceof SettingsMenu || openMenu instanceof ModelsMenu || openMenu instanceof UpdatesMenu;
+        double bodyY = headerless ? PADDING : addHeader(title, shownHub, contentWidth);
 
         // The cards stop above the button so it never covers them.
         double bodyBottom = content.getHeight() - PADDING;
@@ -430,6 +392,50 @@ public class MainMenu {
         // The folder popouts sit over their hub so they're rebuilt with it.
         hub.updatePopout(activeSection == Section.CHARACTERS && openMenu == null);
         userHub.updatePopout(activeSection == Section.USERS && openMenu == null);
+    }
+
+    // The title row and what sits beside it. Returns where the body starts.
+    private double addHeader(String title, ItemHub<?> shownHub, double contentWidth) {
+        double headerY = PADDING;
+        TextOverlay titleText = new TextOverlay(title, 24f, Palette.text());
+        titleText.setPosition(PADDING, headerY);
+        content.addElement(titleText);
+        double headerBottom = headerY + titleText.getHeight();
+
+        // The hubs have a count by the title and their toolbar beside it, with no line under them, and the button for a
+        // new one at the bottom.
+        if (shownHub != null) {
+            TextOverlay count = new TextOverlay(String.valueOf(shownHub.count()), 14f, Palette.muted());
+            double countX = PADDING + titleText.getWidth() + 10;
+            count.setPosition(countX, headerY + (titleText.getHeight() - count.getHeight()) / 2.0 + 2);
+            content.addElement(count);
+
+            double toolbarY = headerY + (titleText.getHeight() - Components.TOOLBAR_HEIGHT) / 2.0;
+            double toolbarBottom = shownHub.addToolbar(content, countX + count.getWidth(), contentWidth - PADDING, toolbarY);
+            return Math.max(headerBottom, toolbarBottom) + 20;
+        }
+
+        double buttonY = headerY - 4;
+        if (openMenu instanceof ChatMenu || openMenu instanceof CreatorMenu) {
+            ButtonOverlay back = Components.textButton("< Back", 90, 36);
+            back.setPosition(contentWidth - PADDING - 90, buttonY);
+            back.onAction(this::closeMenu);
+            content.addElement(back);
+            headerBottom = Math.max(headerBottom, buttonY + 36);
+            if (openMenu instanceof ChatMenu chat) {
+                ButtonOverlay edit = Components.secondaryButton("Edit Character", 13f, 130, 36);
+                edit.setPosition(contentWidth - PADDING - 90 - 10 - 130, buttonY);
+                edit.onAction(() -> editCharacterFromChat(chat.getCharacter()));
+                content.addElement(edit);
+            }
+        }
+
+        double dividerY = headerBottom + 20;
+        SeparatorOverlay divider = new SeparatorOverlay(Math.max(0, contentWidth - 2 * PADDING));
+        divider.setLineColor(Palette.border());
+        divider.setPosition(PADDING, dividerY);
+        content.addElement(divider);
+        return dividerY + divider.getHeight() + 20;
     }
 
     void openChat(Character character) {
