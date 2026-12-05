@@ -68,6 +68,7 @@ public class ChatMenu implements ContentMenu {
     private static final double PANEL_PADDING = 22;
     private static final double TOOLBAR_HEIGHT = 36;
     private static final double NEW_CHAT_WIDTH = 130;
+    private static final double EDIT_WIDTH = 130;
     private static final double ASK_TOGGLE_WIDTH = 36;
     private static final double COMPOSER_HEIGHT = 100;
     private static final double SEND_SIZE = 44;
@@ -163,10 +164,6 @@ public class ChatMenu implements ContentMenu {
         closed = true;
         endEdit();
         if (generation != null) generation.cancel();
-    }
-
-    public Character getCharacter() {
-        return character;
     }
 
     // The character editor is about to cover the chat. The draft, an open message edit and a reply stay as they are.
@@ -351,7 +348,7 @@ public class ChatMenu implements ContentMenu {
         return dot > 0 ? fileName.substring(0, dot) : fileName;
     }
 
-    // Chat picker (newest first), rename and delete for the selected chat, and New Chat.
+    // Back, the chat picker (newest first), rename and delete for the selected chat, Edit Character and New Chat.
     private Element buildToolbar(double width) {
         Container toolbar = Components.transparent(width, TOOLBAR_HEIGHT);
 
@@ -360,7 +357,13 @@ public class ChatMenu implements ContentMenu {
         double controlsWidth = 3 * controlSize + 2 * controlGap;
         TextOverlay askLabel = new TextOverlay("Confirm deletes", 12f, Palette.muted());
         double askWidth = ASK_TOGGLE_WIDTH + 8 + askLabel.getWidth();
-        double dropdownWidth = Math.max(0, Math.min(340, width - buttonWidth - controlsWidth - askWidth - 3 * 12));
+        double pickerX = controlSize + 12;
+        double dropdownWidth = Math.max(0, Math.min(340, width - pickerX - buttonWidth - EDIT_WIDTH - 10 - controlsWidth - askWidth - 3 * 12));
+
+        Container back = Components.iconButton(Feather.ARROW_LEFT, "Back", Palette.textColor(), Palette.buttonHover(), owner::closeMenu);
+        back.getStyling().setBackgroundColor(Palette.button());
+        back.setPosition(0, (TOOLBAR_HEIGHT - controlSize) / 2.0);
+        toolbar.addElement(back);
 
         DropdownOverlay<Chat> chatPicker = new DropdownOverlay<>(dropdownWidth, TOOLBAR_HEIGHT);
         chatPicker.setFontSize(14f);
@@ -372,10 +375,10 @@ public class ChatMenu implements ContentMenu {
             chatPicker.close();
             switchTo(target);
         });
-        chatPicker.setPosition(0, 0);
+        chatPicker.setPosition(pickerX, 0);
         toolbar.addElement(chatPicker);
 
-        double controlsX = dropdownWidth + 12;
+        double controlsX = pickerX + dropdownWidth + 12;
         double controlsY = (TOOLBAR_HEIGHT - controlSize) / 2.0;
         Container rename = Components.iconButton(Feather.EDIT, "Rename chat", Components.CONTROL_EDIT, Components.CONTROL_EDIT_HOVER, this::renameChat);
         rename.setPosition(controlsX, controlsY);
@@ -398,6 +401,11 @@ public class ChatMenu implements ContentMenu {
         toolbar.addElement(ask);
         askLabel.setPosition(askX + ASK_TOGGLE_WIDTH + 8, (TOOLBAR_HEIGHT - askLabel.getHeight()) / 2.0);
         toolbar.addElement(askLabel);
+
+        ButtonOverlay edit = Components.secondaryButton("Edit Character", 13f, EDIT_WIDTH, TOOLBAR_HEIGHT);
+        edit.setPosition(width - buttonWidth - 10 - EDIT_WIDTH, 0);
+        edit.onAction(() -> owner.editCharacterFromChat(character));
+        toolbar.addElement(edit);
 
         ButtonOverlay newChat = Components.accentButton("+ New Chat", 13f, buttonWidth, TOOLBAR_HEIGHT);
         newChat.setPosition(width - buttonWidth, 0);

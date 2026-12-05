@@ -363,8 +363,9 @@ public class MainMenu {
             default -> null;
         };
 
-        // These pages have no header, the lit nav button already says where this is and their panel gets the room.
-        boolean headerless = openMenu instanceof SettingsMenu || openMenu instanceof ModelsMenu || openMenu instanceof UpdatesMenu;
+        // These have no header so their panel gets the room. The chat keeps its Back and Edit buttons in its own toolbar.
+        boolean headerless = openMenu instanceof ChatMenu || openMenu instanceof SettingsMenu
+                || openMenu instanceof ModelsMenu || openMenu instanceof UpdatesMenu;
         double bodyY = headerless ? PADDING : addHeader(title, shownHub, contentWidth);
 
         // The cards stop above the button so it never covers them.
@@ -416,18 +417,12 @@ public class MainMenu {
         }
 
         double buttonY = headerY - 4;
-        if (openMenu instanceof ChatMenu || openMenu instanceof CreatorMenu) {
+        if (openMenu instanceof CreatorMenu) {
             ButtonOverlay back = Components.textButton("< Back", 90, 36);
             back.setPosition(contentWidth - PADDING - 90, buttonY);
             back.onAction(this::closeMenu);
             content.addElement(back);
             headerBottom = Math.max(headerBottom, buttonY + 36);
-            if (openMenu instanceof ChatMenu chat) {
-                ButtonOverlay edit = Components.secondaryButton("Edit Character", 13f, 130, 36);
-                edit.setPosition(contentWidth - PADDING - 90 - 10 - 130, buttonY);
-                edit.onAction(() -> editCharacterFromChat(chat.getCharacter()));
-                content.addElement(edit);
-            }
         }
 
         double dividerY = headerBottom + 20;
